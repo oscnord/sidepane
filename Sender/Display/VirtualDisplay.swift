@@ -6,6 +6,10 @@ import Foundation
 final class VirtualDisplay {
     enum Failure: Error { case unavailable }
 
+    /// The sizes a 5K iMac offers itself, from its default to more space and larger text.
+    private static let scales = [1, mostSpace, 1.125, 0.8, 0.625]
+    private static let mostSpace = 1.25
+
     let id: CGDirectDisplayID
     let panel: Panel
     private let display: CGVirtualDisplay
@@ -14,8 +18,8 @@ final class VirtualDisplay {
         let descriptor = CGVirtualDisplayDescriptor()
         descriptor.queue = .main
         descriptor.name = peer.name
-        descriptor.maxPixelsWide = UInt32(panel.pixelsWide)
-        descriptor.maxPixelsHigh = UInt32(panel.pixelsHigh)
+        descriptor.maxPixelsWide = UInt32(Double(panel.pixelsWide) * Self.mostSpace)
+        descriptor.maxPixelsHigh = UInt32(Double(panel.pixelsHigh) * Self.mostSpace)
         descriptor.sizeInMillimeters = CGSize(width: panel.millimetersWide, height: panel.millimetersHigh)
         descriptor.vendorID = 0x5350
         descriptor.productID = 1
@@ -24,9 +28,12 @@ final class VirtualDisplay {
 
         let settings = CGVirtualDisplaySettings()
         settings.hiDPI = 1
-        settings.modes = [
-            CGVirtualDisplayMode(width: UInt32(panel.pixelsWide / 2), height: UInt32(panel.pixelsHigh / 2), refreshRate: 60),
-        ]
+        settings.modes = Self.scales.map { scale in
+            CGVirtualDisplayMode(
+                width: UInt32(Double(panel.pixelsWide / 2) * scale), height: UInt32(Double(panel.pixelsHigh / 2) * scale),
+                refreshRate: 60
+            )
+        }
         guard let display = CGVirtualDisplay(descriptor: descriptor), display.apply(settings) else {
             throw Failure.unavailable
         }

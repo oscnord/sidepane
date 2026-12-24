@@ -12,7 +12,7 @@ build scheme: generate
 
 # Build the MacBook app and open it
 run: (build "Sidepane")
-    -pkill -x Sidepane
+    -osascript -e 'quit app id "io.github.oscnord.sidepane"'
     ditto {{products}}/Sidepane.app /Applications/Sidepane.app
     open /Applications/Sidepane.app
 
