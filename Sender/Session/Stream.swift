@@ -39,7 +39,7 @@ final class Stream {
             Log.session.info("can't send the picture: \(String(describing: error), privacy: .public)")
             connection.cancel()
         }
-        capture = ScreenCapture(panel: display.panel, frames: frames, onStop: fail)
+        capture = ScreenCapture(display: display, frames: frames, onStop: fail)
         try FramePump(connection: connection, panel: display.panel, frames: frames, onFailure: fail).start()
     }
 
@@ -47,7 +47,7 @@ final class Stream {
     func run() async -> End {
         async let end = replies.run()
         do {
-            try await capture.start(display: display.id, panel: display.panel)
+            try await capture.start()
         } catch {
             connection.cancel()
             return .failed(error)

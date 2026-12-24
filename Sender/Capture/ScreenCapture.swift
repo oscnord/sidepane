@@ -6,30 +6,36 @@ final class ScreenCapture: NSObject, @unchecked Sendable {
     enum Failure: Error { case notPermitted, displayMissing }
 
     private let frames: FrameQueue
-    private let bounds: BlockRect
+    private let display: CGDirectDisplayID
+    private let panel: Panel
     private let onStop: @Sendable (Error) -> Void
     private let samples = DispatchQueue(label: "capture", qos: .userInteractive)
-    private var stream: SCStream?
+    @MainActor private var stream: SCStream?
+    /// Only used on the `samples` queue.
     private var hasFullFrame = false
 
-    init(panel: Panel, frames: FrameQueue, onStop: @escaping @Sendable (Error) -> Void) {
+    @MainActor
+    init(display: VirtualDisplay, frames: FrameQueue, onStop: @escaping @Sendable (Error) -> Void) {
+        self.display = display.id
         self.frames = frames
         self.onStop = onStop
-        bounds = panel.blocks
+        panel = display.panel
     }
 
     static func requirePermission() throws {
         guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else { throw Failure.notPermitted }
     }
 
-    func start(display id: CGDirectDisplayID, panel: Panel) async throws {
-        let filter = try await SCContentFilter(display: Self.display(id), excludingWindows: [])
+    @MainActor
+    func start() async throws {
+        let filter = try await SCContentFilter(display: Self.display(display), excludingWindows: [])
         let stream = SCStream(filter: filter, configuration: .panel(panel), delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: samples)
         try await stream.startCapture()
         self.stream = stream
     }
 
+    @MainActor
     func stop() {
         stream?.stopCapture { _ in }
     }
@@ -48,7 +54,7 @@ final class ScreenCapture: NSObject, @unchecked Sendable {
 extension ScreenCapture: SCStreamOutput, SCStreamDelegate {
     func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
         guard let info = sample.frameInfo, info[.status] as? Int == SCFrameStatus.complete.rawValue else { return }
-        let changed = hasFullFrame ? info.changedArea.clamped(to: bounds) : bounds
+        let changed = hasFullFrame ? info.changedArea.clamped(to: panel.blocks) : panel.blocks
         guard changed.byteCount > 0 else { return }
         hasFullFrame = true
         frames.offer(CapturedFrame(sample: sample, time: .now, changed: changed))
