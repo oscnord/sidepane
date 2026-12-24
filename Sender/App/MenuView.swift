@@ -102,7 +102,11 @@ private struct SettingsRows: View {
             if !hasBrightnessKeys {
                 Button("Allow Brightness Keys…") { BrightnessKeys.requestAccess() }
             }
-            Button("Quit Sidepane") { NSApp.terminate(nil) }
+            HStack {
+                Button("About Sidepane") { AboutPanel.show() }
+                Spacer()
+                Button("Quit Sidepane") { NSApp.terminate(nil) }
+            }
         }
         .onAppear {
             opensAtLogin = OpenAtLogin.isOn

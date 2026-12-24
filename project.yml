@@ -38,6 +38,8 @@ targets:
       properties:
         LSUIElement: true
         LSMultipleInstancesProhibited: true
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        NSHumanReadableCopyright: Copyright © 2026 Oscar Nord. MIT licence.
         NSLocalNetworkUsageDescription: Sidepane sends your extra display to the iMac over the cable.
         NSAudioCaptureUsageDescription: Sidepane plays this Mac's sound on the iMac.
         NSCameraUsageDescription: Sidepane passes the iMac's camera on to your video apps.
@@ -64,6 +66,8 @@ targets:
       properties:
         LSUIElement: true
         LSMultipleInstancesProhibited: true
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        NSHumanReadableCopyright: Copyright © 2026 Oscar Nord. MIT licence.
         NSLocalNetworkUsageDescription: Sidepane Display receives the picture from your MacBook over the cable.
         NSCameraUsageDescription: Your MacBook's video apps can use this iMac's camera.
         NSBonjourServices: [_sidepane._tcp]
