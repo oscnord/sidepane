@@ -36,8 +36,8 @@ final class Stream {
         let end: @Sendable (End) -> Void = { continuation.yield($0) }
         capture = ScreenCapture(panel: display.panel, frames: frames) { end(.failed($0)) }
         try FramePump(connection: connection, panel: display.panel, frames: frames) { end(.failed($0)) }.start()
-        ReplyReader(connection: connection, onDone: { [frames, meter] tag in
-            frames.finish(tag).map { meter.record(.now - $0) }
+        ReplyReader(connection: connection, onDone: { [frames, meter] tag, wait in
+            frames.finish(tag).map { meter.record(.now - $0 + wait) }
         }, onCameraFrame: { [camera] in camera?.show($0) }, onEnd: end).start()
     }
 

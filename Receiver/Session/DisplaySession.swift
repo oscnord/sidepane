@@ -78,8 +78,8 @@ final class DisplaySession {
 
     private func present(tag: UInt32) {
         guard let buffer else { return }
-        renderer.draw(uploads, from: buffer) { [connection] in
-            try? connection.send(.done, tag: tag)
+        renderer.draw(uploads, from: buffer) { [connection] wait in
+            try? connection.send(.done, tag: tag, a: UInt32(wait * 1_000_000))
         }
         self.buffer = nil
         uploads = []

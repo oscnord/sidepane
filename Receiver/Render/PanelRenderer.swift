@@ -1,4 +1,5 @@
 import Foundation
+import os
 @preconcurrency import Metal
 import QuartzCore
 
@@ -21,12 +22,16 @@ final class PanelRenderer: @unchecked Sendable {
     private let picturePipeline: MTLRenderPipelineState
     private let pointerPipeline: MTLRenderPipelineState
 
+    /// Seconds from receiving a picture to showing it, for the latest one shown.
+    private let showDelay = OSAllocatedUnfairLock(initialState: 0.0)
+
     /// Guards the fields below.
     private let drawing = DispatchQueue(label: "drawing", qos: .userInteractive)
     private var pointer = PointerSprite()
     private var drawnCount = 0
     private var isShowing = false
     private var isStale = false
+    private var newPictureTime: CFTimeInterval?
 
     init(layer: CAMetalLayer, panel: Panel) throws {
         guard let device = layer.device, let queue = device.makeCommandQueue() else { throw Failure.noGPU }
@@ -47,15 +52,20 @@ final class PanelRenderer: @unchecked Sendable {
         pointerPipeline = try device.makePipeline("pointer", in: library, format: layer.pixelFormat, blended: true)
     }
 
-    func draw(_ uploads: [Upload], from buffer: MTLBuffer, completion: @escaping @Sendable () -> Void) {
+    /// `completion` runs once the picture is on the GPU, and gets the time it probably still takes to show it.
+    func draw(_ uploads: [Upload], from buffer: MTLBuffer, completion: @escaping @Sendable (CFTimeInterval) -> Void) {
+        let start = CACurrentMediaTime()
         guard let commands = queue.makeCommandBuffer() else { return pool.give(buffer) }
         copy(uploads, from: buffer, with: commands)
-        commands.addCompletedHandler { [pool] _ in
+        commands.addCompletedHandler { [pool, showDelay] _ in
             pool.give(buffer)
-            completion()
+            completion(max(0, showDelay.withLock { $0 } - (CACurrentMediaTime() - start)))
         }
         commands.commit()
-        drawing.async { [self] in render() }
+        drawing.async { [self] in
+            newPictureTime = start
+            render()
+        }
     }
 
     func updatePointer(_ change: @escaping @Sendable (inout PointerSprite) -> Void) {
@@ -108,7 +118,11 @@ final class PanelRenderer: @unchecked Sendable {
         drawnCount += 1
         let number = drawnCount
         let finish: @Sendable () -> Void = { [weak self] in self?.finishShowing(number) }
-        drawable.addPresentedHandler { [drawing] _ in drawing.async(execute: finish) }
+        drawable.addPresentedHandler { [drawing, showDelay, newPictureTime] shown in
+            if let newPictureTime, shown.presentedTime > 0 { showDelay.withLock { $0 = shown.presentedTime - newPictureTime } }
+            drawing.async(execute: finish)
+        }
+        newPictureTime = nil
         // The handler may never run while the window is hidden or the screen sleeps.
         drawing.asyncAfter(deadline: .now() + 0.1, execute: finish)
     }

@@ -73,10 +73,12 @@ The iMac accepts connections only over Thunderbolt, and only from the first MacB
 
 The MacBook's GPU compresses the area that changed to BC7, a texture format the iMac's GPU draws directly. The iMac draws the pointer itself.
 
-| Part of the screen that changes | Delay from capture to drawn on the iMac |
+| Part of the screen that changes | Delay from capture to shown on the iMac |
 |---|---|
-| All of it | 14 ms |
-| A tenth | 8 ms |
+| All of it | 24 to 40 ms |
+| A tenth | 20 to 37 ms |
+
+Each picture waits for the iMac's next refresh, so that scrolling doesn't tear. The delay varies because the two Macs don't refresh at the same moment.
 
 Measured at 60 fps with a 14-inch M3 Pro MacBook Pro and a 2019 iMac with a Radeon Pro 570X.
 

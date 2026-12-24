@@ -3,13 +3,13 @@ import Foundation
 /// Listens to the iMac on its own thread until the connection ends.
 final class ReplyReader: Sendable {
     private let connection: Connection
-    private let onDone: @Sendable (UInt32) -> Void
+    private let onDone: @Sendable (UInt32, Duration) -> Void
     private let onCameraFrame: @Sendable (Data) -> Void
     private let onEnd: @Sendable (Stream.End) -> Void
 
     init(
         connection: Connection,
-        onDone: @escaping @Sendable (UInt32) -> Void,
+        onDone: @escaping @Sendable (UInt32, Duration) -> Void,
         onCameraFrame: @escaping @Sendable (Data) -> Void,
         onEnd: @escaping @Sendable (Stream.End) -> Void
     ) {
@@ -36,7 +36,7 @@ final class ReplyReader: Sendable {
             while true {
                 let message = try connection.receiveHeader()
                 switch MessageKind(rawValue: message.kind) {
-                case .done: onDone(message.tag)
+                case .done: onDone(message.tag, .microseconds(message.a))
                 case .cameraFrame: try onCameraFrame(receiveFrame(message))
                 case .ping: break
                 case .stop: return .stoppedByDisplay
