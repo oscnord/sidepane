@@ -1,18 +1,17 @@
 import Foundation
 import Observation
 
-/// Decides when to connect, and keeps the extra display through short interruptions.
+/// Decides when to connect, and what the menu says about it.
 @MainActor
 @Observable
 final class SessionController {
-    enum Phase: Equatable {
+    enum Phase {
         case searching
         case found(DisplayService)
         case connecting(String)
         case showing(String)
     }
 
-    private(set) var phase = Phase.searching
     private(set) var stats: StreamStats?
     private(set) var problem: String?
     var brightness: Float = 1 {
@@ -25,24 +24,28 @@ final class SessionController {
         }
     }
 
-    var isShowing: Bool {
-        if case .showing = phase { true } else { false }
+    var phase: Phase {
+        guard let target else { return services.first.map(Phase.found) ?? .searching }
+        return isShowing ? .showing(target.name) : .connecting(target.name)
     }
+
+    var isShowing: Bool { stream != nil }
+    var display: VirtualDisplay? { displayKeeper.display }
 
     /// The iMac that will be used as soon as it can be reached.
     var awaitedName: String? {
         connectsAutomatically ? TrustedPeer.current?.name : nil
     }
 
+    private var services: [DisplayService] = []
+    /// The iMac this Mac is connected or connecting to.
+    private var target: DisplayService?
+    private var stream: Stream?
     @ObservationIgnored private let browser = DisplayBrowser()
     @ObservationIgnored private let screenSleep = ScreenSleep()
     @ObservationIgnored private let brightnessKeys = BrightnessKeys()
-    @ObservationIgnored private var services: [DisplayService] = []
+    @ObservationIgnored private let displayKeeper = DisplayKeeper()
     @ObservationIgnored private var connectsAutomatically = true
-    @ObservationIgnored private var session: Task<Void, Never>?
-    @ObservationIgnored private var stream: Stream?
-    @ObservationIgnored private(set) var display: VirtualDisplay?
-    @ObservationIgnored private var displayRemoval: Task<Void, Never>?
 
     func start() {
         browser.onChange = { [weak self] in self?.servicesChanged($0) }
@@ -53,11 +56,11 @@ final class SessionController {
     }
 
     func connect(to service: DisplayService) {
-        guard session == nil else { return }
+        guard target == nil else { return }
         connectsAutomatically = true
         problem = nil
-        phase = .connecting(service.name)
-        session = Task {
+        target = service
+        Task {
             let end = await show(on: service)
             finish(end)
         }
@@ -70,7 +73,7 @@ final class SessionController {
 
     func shutDown() {
         disconnect()
-        display = nil
+        displayKeeper.remove()
     }
 
     private func show(on service: DisplayService) async -> Stream.End {
@@ -79,13 +82,12 @@ final class SessionController {
             let link = try await Link.open(to: service)
             guard connectsAutomatically else { throw CancellationError() }
             TrustedPeer.remember(link.welcome.peer)
-            let display = try display(for: link.welcome)
-            defer { removeDisplayLater() }
+            let display = try displayKeeper.display(for: link.welcome)
+            defer { displayKeeper.removeLater() }
             let stream = try Stream(link: link, display: display)
             defer { stream.stop() }
             self.stream = stream
             brightness = link.welcome.brightness ?? brightness
-            phase = .showing(service.name)
             brightnessKeys.start()
             updateSound()
             let statistics = Task { try await publishStats(of: stream) }
@@ -97,7 +99,7 @@ final class SessionController {
     }
 
     private func finish(_ end: Stream.End) {
-        session = nil
+        target = nil
         stream = nil
         stats = nil
         switch end {
@@ -109,16 +111,13 @@ final class SessionController {
             problem = explanation(of: error)
             connectsAutomatically = problem == nil
         }
-        if !connectsAutomatically { display = nil }
-        updatePhase()
+        if !connectsAutomatically { displayKeeper.remove() }
         retryLater()
     }
 
     private func servicesChanged(_ services: [DisplayService]) {
         self.services = services
         Log.session.info("displays on the cable: \(services.count)")
-        guard session == nil else { return }
-        updatePhase()
         connectIfTrusted()
     }
 
@@ -127,12 +126,8 @@ final class SessionController {
         if !isAsleep { connectIfTrusted() }
     }
 
-    private func updatePhase() {
-        phase = services.first.map(Phase.found) ?? .searching
-    }
-
     private func connectIfTrusted() {
-        guard session == nil, connectsAutomatically, !screenSleep.isAsleep, let trusted = TrustedPeer.current,
+        guard target == nil, connectsAutomatically, !screenSleep.isAsleep, let trusted = TrustedPeer.current,
               let service = services.first(where: { $0.id == trusted.id }) else { return }
         connect(to: service)
     }
@@ -154,27 +149,8 @@ final class SessionController {
 }
 
 private extension SessionController {
-    /// Reuses the display from a moment ago, so windows stay where they were.
-    func display(for welcome: Welcome) throws -> VirtualDisplay {
-        displayRemoval?.cancel()
-        if let display, display.panel == welcome.panel { return display }
-        display = nil
-        let display = try VirtualDisplay(panel: welcome.panel, peer: welcome.peer)
-        self.display = display
-        return display
-    }
-
-    func removeDisplayLater() {
-        displayRemoval?.cancel()
-        displayRemoval = Task {
-            try? await Task.sleep(for: .seconds(10))
-            guard !Task.isCancelled else { return }
-            display = nil
-        }
-    }
-
     var isPointerOnDisplay: Bool {
-        guard stream != nil, let display else { return false }
+        guard isShowing, let display else { return false }
         return PointerTracker.location.flatMap(display.pixel(at:)) != nil
     }
 
