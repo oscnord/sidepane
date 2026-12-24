@@ -16,7 +16,7 @@ final class Stream {
     private let frames = FrameQueue()
     private let meter = StreamMeter()
     private let heartbeat: Heartbeat
-    private let events: AsyncStream<End>
+    private let replies: ReplyReader
     private let capture: ScreenCapture
     private let camera: CameraFeed?
     private var pointer: PointerTracker?
@@ -31,26 +31,29 @@ final class Stream {
         let sendsCamera = link.welcome.sendsCamera ?? false
         camera = sendsCamera ? CameraFeed { [control] in control.setCamera(isOn: $0) } : nil
 
-        let (events, continuation) = AsyncStream.makeStream(of: End.self)
-        self.events = events
-        let end: @Sendable (End) -> Void = { continuation.yield($0) }
-        capture = ScreenCapture(panel: display.panel, frames: frames) { end(.failed($0)) }
-        try FramePump(connection: connection, panel: display.panel, frames: frames) { end(.failed($0)) }.start()
-        ReplyReader(connection: connection, onDone: { [frames, meter] tag, wait in
+        replies = ReplyReader(connection: connection, onDone: { [frames, meter] tag, wait in
             frames.finish(tag).map { meter.record(.now - $0 + wait) }
-        }, onCameraFrame: { [camera] in camera?.show($0) }, onEnd: end).start()
+        }, onCameraFrame: { [camera] in camera?.show($0) })
+
+        let fail: @Sendable (any Error) -> Void = { [connection] error in
+            Log.session.info("can't send the picture: \(String(describing: error), privacy: .public)")
+            connection.cancel()
+        }
+        capture = ScreenCapture(panel: display.panel, frames: frames, onStop: fail)
+        try FramePump(connection: connection, panel: display.panel, frames: frames, onFailure: fail).start()
     }
 
-    /// Runs until the connection or the capture ends.
+    /// Runs until the connection ends, which every failure leads to.
     func run() async -> End {
+        async let end = replies.run()
         do {
             try await capture.start(display: display.id, panel: display.panel)
         } catch {
+            connection.cancel()
             return .failed(error)
         }
         pointer = PointerTracker(display: display, control: control)
-        for await end in events { return end }
-        return .stoppedByDisplay
+        return await end
     }
 
     func playSound(_ isOn: Bool) throws {

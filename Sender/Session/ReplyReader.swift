@@ -1,34 +1,15 @@
 import Foundation
 
-/// Listens to the iMac on its own thread until the connection ends.
-final class ReplyReader: Sendable {
-    private let connection: Connection
-    private let onDone: @Sendable (UInt32, Duration) -> Void
-    private let onCameraFrame: @Sendable (Data) -> Void
-    private let onEnd: @Sendable (Stream.End) -> Void
+/// Listens to the iMac until the connection ends, and says how it ended.
+struct ReplyReader: Sendable {
+    let connection: Connection
+    let onDone: @Sendable (UInt32, Duration) -> Void
+    let onCameraFrame: @Sendable (Data) -> Void
 
-    init(
-        connection: Connection,
-        onDone: @escaping @Sendable (UInt32, Duration) -> Void,
-        onCameraFrame: @escaping @Sendable (Data) -> Void,
-        onEnd: @escaping @Sendable (Stream.End) -> Void
-    ) {
-        self.connection = connection
-        self.onDone = onDone
-        self.onCameraFrame = onCameraFrame
-        self.onEnd = onEnd
-    }
-
-    func start() {
-        let thread = Thread { [self] in onEnd(readUntilEnd()) }
-        thread.name = "replies"
-        thread.qualityOfService = .userInteractive
-        thread.start()
-    }
-
-    private func receiveFrame(_ message: MessageHeader) throws -> Data {
-        guard message.length == CameraFrame.byteCount else { throw ConnectionError.unexpectedMessage }
-        return try connection.receivePayload(of: message, limit: CameraFrame.byteCount)
+    func run() async -> Stream.End {
+        await withCheckedContinuation { continuation in
+            Thread.start(named: "replies") { continuation.resume(returning: readUntilEnd()) }
+        }
     }
 
     private func readUntilEnd() -> Stream.End {
@@ -46,5 +27,10 @@ final class ReplyReader: Sendable {
         } catch {
             return .failed(error)
         }
+    }
+
+    private func receiveFrame(_ message: MessageHeader) throws -> Data {
+        guard message.length == CameraFrame.byteCount else { throw ConnectionError.unexpectedMessage }
+        return try connection.receivePayload(of: message, limit: CameraFrame.byteCount)
     }
 }

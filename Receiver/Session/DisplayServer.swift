@@ -25,12 +25,9 @@ final class DisplayServer: @unchecked Sendable {
 
     func start() throws {
         let listener = try Listener(announcing: .local)
-        let thread = Thread { [self] in
+        Thread.start(named: "display session") { [self] in
             while true { serveNext(from: listener) }
         }
-        thread.name = "display session"
-        thread.qualityOfService = .userInteractive
-        thread.start()
     }
 
     private func stopSession() {

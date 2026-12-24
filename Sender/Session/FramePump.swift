@@ -18,16 +18,13 @@ final class FramePump: @unchecked Sendable {
     }
 
     func start() {
-        let thread = Thread { [self] in
+        Thread.start(named: "frame pump") { [self] in
             do {
                 while let (tag, frame) = frames.next() { try send(frame, tag: tag) }
             } catch {
                 onFailure(error)
             }
         }
-        thread.name = "frame pump"
-        thread.qualityOfService = .userInteractive
-        thread.start()
     }
 
     private func send(_ frame: CapturedFrame, tag: UInt32) throws {
