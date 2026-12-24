@@ -119,7 +119,10 @@ final class PanelRenderer: @unchecked Sendable {
         let number = drawnCount
         let finish: @Sendable () -> Void = { [weak self] in self?.finishShowing(number) }
         drawable.addPresentedHandler { [drawing, showDelay, newPictureTime] shown in
-            if let newPictureTime, shown.presentedTime > 0 { showDelay.withLock { $0 = shown.presentedTime - newPictureTime } }
+            // A picture that was never shown has no time, and one from before the screen slept has a late one.
+            if let newPictureTime, 0..<1 ~= shown.presentedTime - newPictureTime {
+                showDelay.withLock { $0 = shown.presentedTime - newPictureTime }
+            }
             drawing.async(execute: finish)
         }
         newPictureTime = nil
