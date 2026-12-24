@@ -1,7 +1,7 @@
 import CoreMediaIO
 import Foundation
 
-/// Hands the iMac's frames to the camera extension, and tells when an app wants them.
+/// Hands the iMac's frames to the camera extension for as long as it exists, and tells when an app wants them.
 final class CameraFeed: @unchecked Sendable {
     private let onUse: @Sendable (Bool) -> Void
     private let queue = DispatchQueue(label: "camera")
@@ -9,8 +9,6 @@ final class CameraFeed: @unchecked Sendable {
     private var device: CMIOObjectID?
     private var frames: CMSimpleQueue?
     private var pool: CVPixelBufferPool?
-    private lazy var deviceListener: CMIOObjectPropertyListenerBlock = { [weak self] _, _ in self?.findCamera() }
-    private lazy var useListener: CMIOObjectPropertyListenerBlock = { [weak self] _, _ in self?.update() }
 
     init(onUse: @escaping @Sendable (Bool) -> Void) {
         self.onUse = onUse
@@ -20,14 +18,13 @@ final class CameraFeed: @unchecked Sendable {
         ]
         CVPixelBufferPoolCreate(nil, nil, attributes as CFDictionary, &pool)
         var address = CMIOObjectPropertyAddress.devices
-        CMIOObjectAddPropertyListenerBlock(.system, &address, queue, deviceListener)
+        // Swift can't remove a listener block again, so these must not keep anything alive.
+        CMIOObjectAddPropertyListenerBlock(.system, &address, queue) { [weak self] _, _ in self?.findCamera() }
         queue.async { [weak self] in self?.findCamera() }
     }
 
-    func stop() {
-        var address = CMIOObjectPropertyAddress.devices
-        CMIOObjectRemovePropertyListenerBlock(.system, &address, queue, deviceListener)
-        queue.async { [self] in use(nil) }
+    deinit {
+        close()
     }
 
     func show(_ frame: Data) {
@@ -41,36 +38,31 @@ final class CameraFeed: @unchecked Sendable {
     private func findCamera() {
         let camera = CMIOObjectID.camera
         guard camera != device else { return }
-        use(camera)
-    }
-
-    private func use(_ camera: CMIOObjectID?) {
-        var address = CMIOObjectPropertyAddress.isUsed
-        device.map { _ = CMIOObjectRemovePropertyListenerBlock($0, &address, queue, useListener) }
         close()
         device = camera
-        camera.map { _ = CMIOObjectAddPropertyListenerBlock($0, &address, queue, useListener) }
+        var address = CMIOObjectPropertyAddress.isUsed
+        camera.map { _ = CMIOObjectAddPropertyListenerBlock($0, &address, queue) { [weak self] _, _ in self?.update() } }
         update()
     }
 
     private func update() {
-        let isUsed = device?.string(.isUsed) == "1"
-        guard isUsed != (frames != nil) else { return }
-        isUsed ? open() : close()
-        onUse(isUsed)
+        device?.string(.isUsed) == "1" ? open() : close()
     }
 
     private func open() {
-        guard let device, let sink = device.sink else { return }
+        guard frames == nil, let device, let sink = device.sink else { return }
         var copy: Unmanaged<CMSimpleQueue>?
         CMIOStreamCopyBufferQueue(sink, { _, _, _ in }, nil, &copy)
-        frames = copy?.takeRetainedValue()
+        guard let queue = copy?.takeRetainedValue() else { return }
+        frames = queue
         CMIODeviceStartStream(device, sink)
+        onUse(true)
     }
 
     private func close() {
         guard frames != nil else { return }
         frames = nil
+        onUse(false)
         guard let device, let sink = device.sink else { return }
         CMIODeviceStopStream(device, sink)
     }

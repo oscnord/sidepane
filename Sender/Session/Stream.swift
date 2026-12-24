@@ -61,7 +61,6 @@ final class Stream {
     func stop() {
         pointer = nil
         sound = nil
-        camera?.stop()
         capture.stop()
         frames.close()
         connection.cancel()
