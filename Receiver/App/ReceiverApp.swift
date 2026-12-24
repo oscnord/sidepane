@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let menu = StatusMenu()
                 server.onPeerChange = { menu.peer = $0 }
                 self.menu = menu
+                CameraCapture.requestAccess()
             }
             try server.start()
             self.server = server

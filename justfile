@@ -21,3 +21,10 @@ deploy: (build "SidepaneDisplay")
     -{{ssh}} {{host}} "pkill -x 'Sidepane Display'"
     rsync -a --delete -e "{{ssh}}" "{{products}}/Sidepane Display.app" "{{host}}:/Applications/"
     {{ssh}} {{host}} "open '/Applications/Sidepane Display.app'"
+
+# Build the camera, which needs an Apple developer account, and open its installer
+camera: generate
+    xcodebuild -project Sidepane.xcodeproj -scheme SidepaneCamera -configuration Release -destination 'platform=macOS' -derivedDataPath build -allowProvisioningUpdates -allowProvisioningDeviceRegistration -quiet CURRENT_PROJECT_VERSION=$(date +%y%m%d.%H%M) build
+    -pkill -x "Sidepane Camera"
+    ditto "{{products}}/Sidepane Camera.app" "/Applications/Sidepane Camera.app"
+    open "/Applications/Sidepane Camera.app"

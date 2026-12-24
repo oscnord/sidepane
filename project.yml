@@ -13,6 +13,7 @@ settings:
     MARKETING_VERSION: 0.1.0
     CURRENT_PROJECT_VERSION: 1
     ENABLE_HARDENED_RUNTIME: YES
+    CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
 targets:
   Sidepane:
     type: application
@@ -30,6 +31,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.oscnord.sidepane
         SWIFT_OBJC_BRIDGING_HEADER: Sender/Display/CGVirtualDisplay.h
+        CODE_SIGN_ENTITLEMENTS: Sender/Sidepane.entitlements
     info:
       path: Sender/Info.plist
       properties:
@@ -37,6 +39,7 @@ targets:
         LSMultipleInstancesProhibited: true
         NSLocalNetworkUsageDescription: Sidepane sends your extra display to the iMac over the cable.
         NSAudioCaptureUsageDescription: Sidepane plays this Mac's sound on the iMac.
+        NSCameraUsageDescription: Sidepane passes the iMac's camera on to your video apps.
         NSBonjourServices: [_sidepane._tcp]
   SidepaneDisplay:
     type: application
@@ -54,10 +57,53 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.oscnord.sidepane.display
         PRODUCT_NAME: Sidepane Display
         PRODUCT_MODULE_NAME: SidepaneDisplay
+        CODE_SIGN_ENTITLEMENTS: Receiver/SidepaneDisplay.entitlements
     info:
       path: Receiver/Info.plist
       properties:
         LSUIElement: true
         LSMultipleInstancesProhibited: true
         NSLocalNetworkUsageDescription: Sidepane Display receives the picture from your MacBook over the cable.
+        NSCameraUsageDescription: Your MacBook's video apps can use this iMac's camera.
         NSBonjourServices: [_sidepane._tcp]
+  SidepaneCamera:
+    type: application
+    platform: macOS
+    sources: [Camera/App]
+    dependencies:
+      - target: CameraExtension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.oscnord.sidepane.camera
+        PRODUCT_NAME: Sidepane Camera
+        PRODUCT_MODULE_NAME: SidepaneCamera
+        CODE_SIGN_ENTITLEMENTS: Camera/App/SidepaneCamera.entitlements
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: Apple Development
+    info:
+      path: Camera/App/Info.plist
+      properties:
+        LSUIElement: true
+        NSSystemExtensionUsageDescription: Sidepane Camera lets video apps use the iMac's camera.
+  CameraExtension:
+    type: system-extension
+    platform: macOS
+    sources: [Camera/Extension, Shared/Camera]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.oscnord.sidepane.camera.extension
+        PRODUCT_NAME: io.github.oscnord.sidepane.camera.extension
+        PRODUCT_MODULE_NAME: CameraExtension
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_ENTITLEMENTS: Camera/Extension/CameraExtension.entitlements
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: Apple Development
+    info:
+      path: Camera/Extension/Info.plist
+      properties:
+        CFBundleDisplayName: Sidepane Camera
+        CFBundlePackageType: SYSX
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSSystemExtensionUsageDescription: Sidepane Camera lets video apps use the iMac's camera.
+        CMIOExtension:
+          CMIOExtensionMachServiceName: $(TeamIdentifierPrefix)io.github.oscnord.sidepane.camera.extension

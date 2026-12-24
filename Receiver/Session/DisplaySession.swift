@@ -14,6 +14,7 @@ final class DisplaySession {
     private var filled = 0
     private var hasPicture = false
     private var player: SpeakerPlayer?
+    private var camera: CameraCapture?
 
     init(
         connection: Connection, panel: Panel, renderer: PanelRenderer, power: PanelPower,
@@ -52,6 +53,8 @@ final class DisplaySession {
         case .sound: try playSound(message)
         case .stopSound: player = nil
         case .volume: player?.setLevel(.init(volume: Float(bitPattern: message.a), isMuted: message.b != 0))
+        case .startCamera: startCamera()
+        case .stopCamera: camera = nil
         case .ping: break
         case .stop: throw ConnectionError.closed
         default: throw ConnectionError.unexpectedMessage
@@ -99,6 +102,14 @@ final class DisplaySession {
         let sound = try connection.receivePayload(of: message)
         guard sound.count.isMultiple(of: MemoryLayout<StereoFrame>.stride) else { throw ConnectionError.unexpectedMessage }
         player?.play(sound)
+    }
+
+    private func startCamera() {
+        do {
+            camera = try CameraCapture(connection: connection)
+        } catch {
+            Log.session.error("can't use the camera: \(String(describing: error), privacy: .public)")
+        }
     }
 
     private func movePointer(to position: CGPoint?) {

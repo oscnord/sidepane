@@ -5,6 +5,7 @@ Sidepane turns a 5K iMac into an external display for a MacBook, over a Thunderb
 - The iMac connects by itself after the first time, and sleeps and wakes with the MacBook.
 - The brightness slider and keys control the iMac's backlight.
 - Sound can play on the iMac, with the MacBook's volume and mute keys.
+- Video apps on the MacBook can use the iMac's camera.
 - The iMac can be the main display, with the menu bar and Dock.
 - System Settings offers the iMac's own sizes, from 1600×900 to 3200×1800.
 - The picture stays visible when the iMac is locked.
@@ -42,6 +43,19 @@ Builds are signed ad hoc, so macOS can ask for permissions again after each one.
 CODE_SIGN_IDENTITY = Apple Development
 DEVELOPMENT_TEAM = ABCDE12345
 ```
+
+### Camera
+
+The camera is a separate app for the MacBook, because macOS only accepts a camera extension signed with a paid Apple developer account. With your team in `Local.xcconfig`, run:
+
+```sh
+just camera
+```
+
+1. Turn on Sidepane Camera in System Settings, under General, Login Items & Extensions, Camera Extensions.
+2. Quit and reopen Sidepane.
+3. Allow the camera when Sidepane Display asks on the iMac.
+4. Choose iMac Camera in a video app.
 
 ## Use
 

@@ -18,6 +18,7 @@ final class Stream {
     private let heartbeat: Heartbeat
     private let events: AsyncStream<End>
     private let capture: ScreenCapture
+    private let camera: CameraFeed?
     private var pointer: PointerTracker?
     private var sound: SoundSender?
 
@@ -27,6 +28,8 @@ final class Stream {
         self.display = display
         control = ControlChannel(connection: connection)
         heartbeat = Heartbeat(connection)
+        let sendsCamera = link.welcome.sendsCamera ?? false
+        camera = sendsCamera ? CameraFeed { [control] in control.setCamera(isOn: $0) } : nil
 
         let (events, continuation) = AsyncStream.makeStream(of: End.self)
         self.events = events
@@ -35,7 +38,7 @@ final class Stream {
         try FramePump(connection: connection, panel: display.panel, frames: frames) { end(.failed($0)) }.start()
         ReplyReader(connection: connection, onDone: { [frames, meter] tag in
             frames.finish(tag).map { meter.record(.now - $0) }
-        }, onEnd: end).start()
+        }, onCameraFrame: { [camera] in camera?.show($0) }, onEnd: end).start()
     }
 
     /// Runs until the connection or the capture ends.
@@ -58,6 +61,7 @@ final class Stream {
     func stop() {
         pointer = nil
         sound = nil
+        camera?.stop()
         capture.stop()
         frames.close()
         connection.cancel()
