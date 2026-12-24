@@ -9,6 +9,7 @@ struct MenuView: View {
             if controller.isShowing {
                 BrightnessSlider(value: $controller.brightness)
                 Toggle("Play Sound on iMac", isOn: $controller.playsSound)
+                if let display = controller.display { MainDisplayToggle(display: display) }
             }
             if let problem = controller.problem {
                 Label(problem, systemImage: "exclamationmark.triangle")
@@ -76,6 +77,17 @@ private struct BrightnessSlider: View {
             Image(systemName: "sun.max")
         }
         .labelsHidden()
+    }
+}
+
+private struct MainDisplayToggle: View {
+    let display: VirtualDisplay
+    @State private var isMain = false
+
+    var body: some View {
+        Toggle("Use as Main Display", isOn: $isMain)
+            .onChange(of: isMain) { display.setMain($1) }
+            .onAppear { isMain = display.isMain }
     }
 }
 

@@ -41,7 +41,7 @@ final class SessionController {
     @ObservationIgnored private var connectsAutomatically = true
     @ObservationIgnored private var session: Task<Void, Never>?
     @ObservationIgnored private var stream: Stream?
-    @ObservationIgnored private var display: VirtualDisplay?
+    @ObservationIgnored private(set) var display: VirtualDisplay?
     @ObservationIgnored private var displayRemoval: Task<Void, Never>?
 
     func start() {
