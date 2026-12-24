@@ -19,11 +19,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         do {
             let server = try DisplayServer()
-            let menu = StatusMenu()
-            server.onPeerChange = { menu.peer = $0 }
+            if !LoginScreen.isActive {
+                let menu = StatusMenu()
+                server.onPeerChange = { menu.peer = $0 }
+                self.menu = menu
+            }
             try server.start()
             self.server = server
-            self.menu = menu
         } catch {
             Log.session.error("can't start: \(String(describing: error))")
             NSApp.terminate(nil)

@@ -22,6 +22,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             add("Forget \(trusted.name)", #selector(forget), to: menu)
         }
         add("Open at Login", #selector(toggleOpenAtLogin), to: menu).state = OpenAtLogin.isOn ? .on : .off
+        add("Show Before Login", #selector(toggleLoginScreen), to: menu).state = LoginScreen.isInstalled ? .on : .off
         add("Quit Sidepane Display", #selector(quit), to: menu)
     }
 
@@ -42,6 +43,10 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     @objc private func toggleOpenAtLogin() {
         OpenAtLogin.set(!OpenAtLogin.isOn)
+    }
+
+    @objc private func toggleLoginScreen() {
+        LoginScreen.setInstalled(!LoginScreen.isInstalled)
     }
 
     @objc private func quit() {
