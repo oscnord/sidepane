@@ -180,6 +180,7 @@ private extension SessionController {
 
     func updateSound() {
         guard let stream else { return }
+        problem = nil
         guard stream.canPlaySound else {
             if playsSound { problem = "Update Sidepane Display on the iMac to play sound." }
             return
