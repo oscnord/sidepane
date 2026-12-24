@@ -88,7 +88,7 @@ final class SessionController {
             phase = .showing(service.name)
             brightnessKeys.start()
             updateSound()
-            let statistics = Task { await publishStats(of: stream) }
+            let statistics = Task { try await publishStats(of: stream) }
             defer { statistics.cancel() }
             return await stream.run()
         } catch {
@@ -144,9 +144,9 @@ final class SessionController {
         }
     }
 
-    private func publishStats(of stream: Stream) async {
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(1))
+    private func publishStats(of stream: Stream) async throws {
+        while true {
+            try await Task.sleep(for: .seconds(1))
             stats = stream.takeStats()
             if let stats { Log.session.debug("\(stats.framesPerSecond) fps, \(stats.milliseconds) ms") }
         }
