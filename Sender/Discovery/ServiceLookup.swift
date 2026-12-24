@@ -20,9 +20,7 @@ final class ServiceLookup {
                 _, _, _, error, _, host, port, textLength, text, context in
                 guard error == kDNSServiceErr_NoError, let host = host.map({ String(cString: $0) }),
                       let id = ServiceRecord.id(length: textLength, text: text) else { return }
-                nonisolated(unsafe) let context = context!
-                MainActor.assumeIsolated {
-                    let lookup = Unmanaged<ServiceLookup>.fromOpaque(context).takeUnretainedValue()
+                onMain(context) { (lookup: ServiceLookup) in
                     lookup.findAddress(of: host, port: UInt16(bigEndian: port), id: id)
                 }
             }, context)
@@ -42,10 +40,7 @@ final class ServiceLookup {
                 guard error == kDNSServiceErr_NoError, flags & DNSServiceFlags(kDNSServiceFlagsAdd) != 0,
                       let address, address.pointee.sa_family == sa_family_t(AF_INET6) else { return }
                 let storage = UnsafeRawPointer(address).loadUnaligned(as: sockaddr_in6.self)
-                nonisolated(unsafe) let context = context!
-                MainActor.assumeIsolated {
-                    Unmanaged<ServiceLookup>.fromOpaque(context).takeUnretainedValue().finish(storage)
-                }
+                onMain(context) { (lookup: ServiceLookup) in lookup.finish(storage) }
             }, context)
         }
     }

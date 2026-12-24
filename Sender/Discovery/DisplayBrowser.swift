@@ -18,9 +18,7 @@ final class DisplayBrowser {
                       let name = name.map({ String(cString: $0) }), let domain = domain.map({ String(cString: $0) })
                 else { return }
                 let isAdded = flags & DNSServiceFlags(kDNSServiceFlagsAdd) != 0
-                nonisolated(unsafe) let context = context!
-                MainActor.assumeIsolated {
-                    let browser = Unmanaged<DisplayBrowser>.fromOpaque(context).takeUnretainedValue()
+                onMain(context) { (browser: DisplayBrowser) in
                     isAdded ? browser.add(name, domain: domain, interface: interface) : browser.remove(name)
                 }
             }, context)

@@ -22,10 +22,8 @@ final class BrightnessKeys {
         tap = CGEvent.tapCreate(
             tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: mask,
             callback: { _, type, event, context in
-                nonisolated(unsafe) let event = event, context = context!
-                let isHandled = MainActor.assumeIsolated {
-                    Unmanaged<BrightnessKeys>.fromOpaque(context).takeUnretainedValue().handle(event, type: type)
-                }
+                nonisolated(unsafe) let event = event
+                let isHandled = onMain(context) { (keys: BrightnessKeys) in keys.handle(event, type: type) }
                 return isHandled ? nil : Unmanaged.passUnretained(event)
             },
             userInfo: Unmanaged.passUnretained(self).toOpaque()
