@@ -59,7 +59,7 @@ final class PointerTracker {
 
 private enum SystemCursor {
     private static let visible = privateSymbol(
-        "SLSCursorIsVisible", in: "SkyLight", as: (@convention(c) () -> Bool).self
+        "SLCursorIsVisible", in: "SkyLight", as: (@convention(c) () -> Bool).self
     )
     private static let seed = privateSymbol(
         "SLSCurrentCursorSeed", in: "SkyLight", as: (@convention(c) () -> Int32).self
