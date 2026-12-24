@@ -8,16 +8,19 @@ final class LevelObserver {
         .map { AudioObjectPropertyAddress($0, scope: kAudioObjectPropertyScopeOutput) }
 
     private let device: OutputDevice
-    private let listener: AudioObjectPropertyListenerBlock
+    private let onChange: @Sendable (OutputDevice.Level) -> Void
 
     init(_ device: OutputDevice, onChange: @escaping @Sendable (OutputDevice.Level) -> Void) {
         self.device = device
-        listener = { _, _ in device.level.map(onChange) }
-        for var address in Self.addresses { AudioObjectAddPropertyListenerBlock(device.id, &address, .main, listener) }
-        device.level.map(onChange)
+        self.onChange = onChange
+        // Swift can't remove a listener block again, so it must not keep anything alive.
+        for var address in Self.addresses {
+            AudioObjectAddPropertyListenerBlock(device.id, &address, .main) { [weak self] _, _ in self?.report() }
+        }
+        report()
     }
 
-    deinit {
-        for var address in Self.addresses { AudioObjectRemovePropertyListenerBlock(device.id, &address, .main, listener) }
+    private func report() {
+        device.level.map(onChange)
     }
 }
