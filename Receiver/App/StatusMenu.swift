@@ -8,7 +8,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     override init() {
         super.init()
-        item.button?.image = NSImage(systemSymbolName: "display", accessibilityDescription: "Sidepane Display")
+        item.button?.image = .panes(isShowing: true)
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu

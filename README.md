@@ -21,7 +21,7 @@ Sidepane uses private macOS functions, for example to create the extra display. 
 
 ## Install
 
-There are two apps: Sidepane for the MacBook and Sidepane Display for the iMac. Build both on the MacBook with Xcode installed.
+There are two apps: Sidepane for the MacBook and Sidepane Display for the iMac. Build both on the MacBook with Xcode 26 or later.
 
 ```sh
 brew install xcodegen just

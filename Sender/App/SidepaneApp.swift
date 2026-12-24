@@ -16,7 +16,7 @@ struct SidepaneApp: App {
         MenuBarExtra {
             MenuView(controller: controller)
         } label: {
-            Image(systemName: controller.isShowing ? "display.2" : "display")
+            Image(nsImage: .panes(isShowing: controller.isShowing))
         }
         .menuBarExtraStyle(.window)
     }
