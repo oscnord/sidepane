@@ -1,0 +1,100 @@
+import Foundation
+import Metal
+
+/// Turns messages from the MacBook into a picture until the connection ends.
+final class DisplaySession {
+    private let connection: Connection
+    private let panel: Panel
+    private let renderer: PanelRenderer
+    private let power: PanelPower
+    private let onFirstPicture: () -> Void
+
+    private var buffer: MTLBuffer?
+    private var uploads: [PanelRenderer.Upload] = []
+    private var filled = 0
+    private var hasPicture = false
+
+    init(
+        connection: Connection, panel: Panel, renderer: PanelRenderer, power: PanelPower,
+        onFirstPicture: @escaping () -> Void
+    ) {
+        self.connection = connection
+        self.panel = panel
+        self.renderer = renderer
+        self.power = power
+        self.onFirstPicture = onFirstPicture
+        renderer.pointer.position = nil
+    }
+
+    deinit {
+        buffer.map(renderer.pool.give)
+    }
+
+    func run() throws {
+        let heartbeat = Heartbeat(connection)
+        try withExtendedLifetime(heartbeat) {
+            while true { try handle(connection.receiveHeader()) }
+        }
+    }
+
+    private func handle(_ message: MessageHeader) throws {
+        switch MessageKind(rawValue: message.kind) {
+        case .tiles: try receiveTiles(message)
+        case .present: present(tag: message.tag)
+        case .pointerMoved: movePointer(to: CGPoint(x: Int(message.a), y: Int(message.b)))
+        case .pointerHidden: movePointer(to: nil)
+        case .pointerImage: try receivePointerImage(message)
+        case .brightness: PanelBrightness.set(Float(bitPattern: message.a))
+        case .sleepPanel: power.sleepScreen()
+        case .wakePanel: power.wakeScreen()
+        case .ping: break
+        case .stop: throw ConnectionError.closed
+        default: throw ConnectionError.unexpectedMessage
+        }
+    }
+
+    private func receiveTiles(_ message: MessageHeader) throws {
+        let area = BlockRect(origin: message.a, size: message.b)
+        guard panel.blocks.contains(area), Int(message.length) == area.byteCount else {
+            throw ConnectionError.unexpectedMessage
+        }
+        let buffer = buffer ?? renderer.pool.take()
+        self.buffer = buffer
+        guard filled + area.byteCount <= buffer.length else { throw ConnectionError.oversized }
+        try connection.receive(into: UnsafeMutableRawBufferPointer(
+            start: buffer.contents() + filled, count: area.byteCount
+        ))
+        uploads.append(.init(area: area, offset: filled))
+        filled += area.byteCount
+    }
+
+    private func present(tag: UInt32) {
+        guard let buffer else { return }
+        renderer.draw(uploads, from: buffer) { [connection] in
+            try? connection.send(.done, tag: tag)
+        }
+        self.buffer = nil
+        uploads = []
+        filled = 0
+        guard !hasPicture else { return }
+        hasPicture = true
+        onFirstPicture()
+    }
+
+    private func movePointer(to position: CGPoint?) {
+        renderer.pointer.position = position
+        renderer.redraw()
+    }
+
+    private func receivePointerImage(_ message: MessageHeader) throws {
+        let width = Int(message.a >> 16), height = Int(message.a & 0xFFFF)
+        let sides = 1...PointerSprite.maxSide
+        guard sides ~= width, sides ~= height, Int(message.length) == width * height * 4 else {
+            throw ConnectionError.unexpectedMessage
+        }
+        let pixels = try connection.receivePayload(of: message, limit: width * height * 4)
+        let hotSpot = CGPoint(x: Int(message.b >> 16), y: Int(message.b & 0xFFFF))
+        renderer.pointer.setImage(pixels, width: width, height: height, hotSpot: hotSpot, device: renderer.device)
+        renderer.redraw()
+    }
+}

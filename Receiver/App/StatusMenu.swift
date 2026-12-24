@@ -1,0 +1,50 @@
+import AppKit
+
+@MainActor
+final class StatusMenu: NSObject, NSMenuDelegate {
+    var peer: Peer?
+
+    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+
+    override init() {
+        super.init()
+        item.button?.image = NSImage(systemSymbolName: "display", accessibilityDescription: "Sidepane Display")
+        let menu = NSMenu()
+        menu.delegate = self
+        item.menu = menu
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        menu.addItem(withTitle: statusTitle, action: nil, keyEquivalent: "")
+        menu.addItem(.separator())
+        if let trusted = TrustedPeer.current {
+            add("Forget \(trusted.name)", #selector(forget), to: menu)
+        }
+        add("Open at Login", #selector(toggleOpenAtLogin), to: menu).state = OpenAtLogin.isOn ? .on : .off
+        add("Quit Sidepane Display", #selector(quit), to: menu)
+    }
+
+    private var statusTitle: String {
+        peer.map { "Showing \($0.name)" } ?? "Waiting for a MacBook"
+    }
+
+    @discardableResult
+    private func add(_ title: String, _ action: Selector, to menu: NSMenu) -> NSMenuItem {
+        let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+        item.target = self
+        return item
+    }
+
+    @objc private func forget() {
+        TrustedPeer.forget()
+    }
+
+    @objc private func toggleOpenAtLogin() {
+        OpenAtLogin.set(!OpenAtLogin.isOn)
+    }
+
+    @objc private func quit() {
+        NSApp.terminate(nil)
+    }
+}
