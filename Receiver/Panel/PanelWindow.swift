@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import QuartzCore
 
 /// The full-screen window that turns this Mac into a monitor.
@@ -51,18 +52,7 @@ private final class KeyWindow: NSWindow {
 
     override var canBecomeKey: Bool { true }
 
-    override func cancelOperation(_ sender: Any?) {
-        onEscape()
-    }
-
     override func keyDown(with event: NSEvent) {
-        interpretKeyEvents([event])
-    }
-
-    override func insertText(_ insertString: Any) {}
-
-    override func doCommand(by selector: Selector) {
-        guard selector == #selector(cancelOperation) else { return }
-        cancelOperation(nil)
+        if Int(event.keyCode) == kVK_Escape { onEscape() }
     }
 }
