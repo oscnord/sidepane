@@ -6,8 +6,6 @@ struct DisplayService: Sendable {
     let id: UUID
     let name: String
     let address: SocketAddress
-
-    static let type = "_sidepane._tcp"
 }
 
 /// Owns a running dns_sd operation that reports on the main queue.

@@ -4,7 +4,7 @@ extension CMIOExtensionStreamFormat {
     static let camera: CMIOExtensionStreamFormat = {
         var description: CMFormatDescription?
         CMVideoFormatDescriptionCreate(
-            allocator: nil, codecType: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+            allocator: nil, codecType: CameraFrame.format,
             width: Int32(CameraIdentity.width), height: Int32(CameraIdentity.height), extensions: nil,
             formatDescriptionOut: &description
         )

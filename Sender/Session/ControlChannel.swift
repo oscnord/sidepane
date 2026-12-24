@@ -36,7 +36,7 @@ final class ControlChannel: Sendable {
     func setPointerImage(_ image: PointerImage) {
         queue.async { [connection] in
             image.pixels.withUnsafeBytes {
-                try? connection.send(.pointerImage, a: image.packedSize, b: image.packedHotSpot, payload: $0)
+                try? connection.send(.pointerImage, a: image.shape.packedSize, b: image.shape.packedHotSpot, payload: $0)
             }
         }
     }

@@ -16,10 +16,10 @@ final class ServiceLookup {
         self.completion = completion
         let context = Unmanaged.passUnretained(self).toOpaque()
         resolving = DNSServiceHandle { reference in
-            DNSServiceResolve(reference, 0, interface, name, DisplayService.type, domain, {
+            DNSServiceResolve(reference, 0, interface, name, ServiceRecord.type, domain, {
                 _, _, _, error, _, host, port, textLength, text, context in
                 guard error == kDNSServiceErr_NoError, let host = host.map({ String(cString: $0) }),
-                      let id = peerID(length: textLength, text: text) else { return }
+                      let id = ServiceRecord.id(length: textLength, text: text) else { return }
                 nonisolated(unsafe) let context = context!
                 MainActor.assumeIsolated {
                     let lookup = Unmanaged<ServiceLookup>.fromOpaque(context).takeUnretainedValue()
@@ -56,11 +56,4 @@ final class ServiceLookup {
         address.port = port
         completion(DisplayService(id: id, name: name, address: address))
     }
-}
-
-private func peerID(length: UInt16, text: UnsafePointer<UInt8>?) -> UUID? {
-    var valueLength: UInt8 = 0
-    guard let value = TXTRecordGetValuePtr(length, text, "id", &valueLength) else { return nil }
-    let bytes = UnsafeRawBufferPointer(start: value, count: Int(valueLength))
-    return UUID(uuidString: String(decoding: bytes, as: UTF8.self))
 }

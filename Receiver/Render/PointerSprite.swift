@@ -3,26 +3,24 @@ import Foundation
 import Metal
 
 struct PointerSprite {
-    static let maxSide = 512
-
     var position: CGPoint?
     private(set) var image: MTLTexture?
     private var hotSpot = CGPoint.zero
 
     /// `pixels` is premultiplied BGRA.
-    mutating func setImage(_ pixels: Data, width: Int, height: Int, hotSpot: CGPoint, device: MTLDevice) {
+    mutating func setImage(_ pixels: Data, shape: PointerShape, device: MTLDevice) {
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false
+            pixelFormat: .bgra8Unorm, width: shape.width, height: shape.height, mipmapped: false
         )
         guard let texture = device.makeTexture(descriptor: descriptor) else { return }
         pixels.withUnsafeBytes {
             texture.replace(
-                region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
-                withBytes: $0.baseAddress!, bytesPerRow: width * 4
+                region: MTLRegionMake2D(0, 0, shape.width, shape.height), mipmapLevel: 0,
+                withBytes: $0.baseAddress!, bytesPerRow: shape.bytesPerRow
             )
         }
         image = texture
-        self.hotSpot = hotSpot
+        hotSpot = shape.hotSpot
     }
 
     /// Origin and size as fractions of a screen of `size` pixels.

@@ -26,10 +26,9 @@ final class Listener: @unchecked Sendable {
     }
 
     private func announce(_ peer: Peer, port: UInt16) throws {
-        let entry = Array("id=\(peer.id.uuidString)".utf8)
-        let text = [UInt8(entry.count)] + entry
+        let text = ServiceRecord.text(for: peer.id)
         let status = DNSServiceRegister(
-            &service, 0, 0, nil, "_sidepane._tcp", nil, nil, port.bigEndian, UInt16(text.count), text, nil, nil
+            &service, 0, 0, nil, ServiceRecord.type, nil, nil, port.bigEndian, UInt16(text.count), text, nil, nil
         )
         guard status == kDNSServiceErr_NoError else { throw ConnectionError.failed(errno: status) }
     }

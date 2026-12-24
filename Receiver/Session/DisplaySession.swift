@@ -117,15 +117,10 @@ final class DisplaySession {
     }
 
     private func receivePointerImage(_ message: MessageHeader) throws {
-        let width = Int(message.a >> 16), height = Int(message.a & 0xFFFF)
-        let sides = 1...PointerSprite.maxSide
-        guard sides ~= width, sides ~= height, Int(message.length) == width * height * 4 else {
+        guard let shape = PointerShape(size: message.a, hotSpot: message.b), Int(message.length) == shape.byteCount else {
             throw ConnectionError.unexpectedMessage
         }
-        let pixels = try connection.receivePayload(of: message, limit: width * height * 4)
-        let hotSpot = CGPoint(x: Int(message.b >> 16), y: Int(message.b & 0xFFFF))
-        renderer.updatePointer { [device = renderer.device] in
-            $0.setImage(pixels, width: width, height: height, hotSpot: hotSpot, device: device)
-        }
+        let pixels = try connection.receivePayload(of: message, limit: shape.byteCount)
+        renderer.updatePointer { [device = renderer.device] in $0.setImage(pixels, shape: shape, device: device) }
     }
 }
