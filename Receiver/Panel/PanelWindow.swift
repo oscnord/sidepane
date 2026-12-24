@@ -34,6 +34,7 @@ final class PanelWindow {
         isShown = true
         window.setFrame(screen.frame, display: true)
         window.makeKeyAndOrderFront(nil)
+        LockScreenSpace.add(window)
         NSApp.activate(ignoringOtherApps: true)
         NSCursor.hide()
     }
