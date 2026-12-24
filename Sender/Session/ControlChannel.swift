@@ -1,0 +1,51 @@
+import CoreGraphics
+import Foundation
+import os
+
+/// Sends everything but the picture, off the main thread so a stalled cable can't freeze the app.
+final class ControlChannel: Sendable {
+    private enum Pointer: Equatable {
+        case at(CGPoint), hidden
+    }
+
+    private let connection: Connection
+    private let queue = DispatchQueue(label: "control", qos: .userInteractive)
+    private let pending = OSAllocatedUnfairLock<Pointer?>(initialState: nil)
+
+    init(connection: Connection) {
+        self.connection = connection
+    }
+
+    /// Only the latest position is sent if several arrive at once.
+    func movePointer(to pixel: CGPoint?) {
+        let pointer = pixel.map(Pointer.at) ?? .hidden
+        let isScheduled = pending.withLock { pending in
+            defer { pending = pointer }
+            return pending != nil
+        }
+        guard !isScheduled else { return }
+        queue.async { [self] in
+            guard let pointer = pending.withLock({ pending in defer { pending = nil }; return pending }) else { return }
+            switch pointer {
+            case let .at(point): try? connection.send(.pointerMoved, a: UInt32(point.x), b: UInt32(point.y))
+            case .hidden: try? connection.send(.pointerHidden)
+            }
+        }
+    }
+
+    func setPointerImage(_ image: PointerImage) {
+        queue.async { [connection] in
+            image.pixels.withUnsafeBytes {
+                try? connection.send(.pointerImage, a: image.packedSize, b: image.packedHotSpot, payload: $0)
+            }
+        }
+    }
+
+    func setBrightness(_ value: Float) {
+        queue.async { [connection] in try? connection.send(.brightness, a: value.bitPattern) }
+    }
+
+    func setPanelAwake(_ isAwake: Bool) {
+        queue.async { [connection] in try? connection.send(isAwake ? .wakePanel : .sleepPanel) }
+    }
+}

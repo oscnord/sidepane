@@ -1,0 +1,88 @@
+import CoreMedia
+@preconcurrency import ScreenCaptureKit
+
+/// Delivers every change on a display to a frame queue.
+final class ScreenCapture: NSObject, @unchecked Sendable {
+    enum Failure: Error { case notPermitted, displayMissing }
+
+    private let frames: FrameQueue
+    private let bounds: BlockRect
+    private let onStop: @Sendable (Error) -> Void
+    private let samples = DispatchQueue(label: "capture", qos: .userInteractive)
+    private var stream: SCStream?
+    private var hasFullFrame = false
+
+    init(panel: Panel, frames: FrameQueue, onStop: @escaping @Sendable (Error) -> Void) {
+        self.frames = frames
+        self.onStop = onStop
+        bounds = panel.blocks
+    }
+
+    func start(display id: CGDirectDisplayID, panel: Panel) async throws {
+        guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else { throw Failure.notPermitted }
+        let filter = try await SCContentFilter(display: Self.display(id), excludingWindows: [])
+        let stream = SCStream(filter: filter, configuration: .panel(panel), delegate: self)
+        try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: samples)
+        try await stream.startCapture()
+        self.stream = stream
+    }
+
+    func stop() {
+        stream?.stopCapture { _ in }
+    }
+
+    /// A new display takes a moment to show up.
+    private static func display(_ id: CGDirectDisplayID) async throws -> SCDisplay {
+        for _ in 0..<40 {
+            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+            if let display = content.displays.first(where: { $0.displayID == id }) { return display }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        throw Failure.displayMissing
+    }
+}
+
+extension ScreenCapture: SCStreamOutput, SCStreamDelegate {
+    func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard let info = sample.frameInfo, info[.status] as? Int == SCFrameStatus.complete.rawValue else { return }
+        let changed = hasFullFrame ? info.changedArea.clamped(to: bounds) : bounds
+        guard changed.byteCount > 0 else { return }
+        hasFullFrame = true
+        frames.offer(CapturedFrame(sample: sample, time: .now, changed: changed))
+    }
+
+    func stream(_ stream: SCStream, didStopWithError error: any Error) {
+        onStop(error)
+    }
+}
+
+private extension SCStreamConfiguration {
+    static func panel(_ panel: Panel) -> SCStreamConfiguration {
+        let configuration = SCStreamConfiguration()
+        configuration.width = panel.pixelsWide
+        configuration.height = panel.pixelsHigh
+        configuration.pixelFormat = kCVPixelFormatType_32BGRA
+        configuration.colorSpaceName = CGColorSpace.displayP3
+        configuration.minimumFrameInterval = CMTime(value: 1, timescale: 120)
+        configuration.queueDepth = 5
+        configuration.showsCursor = false
+        return configuration
+    }
+}
+
+private extension CMSampleBuffer {
+    var frameInfo: [SCStreamFrameInfo: Any]? {
+        (CMSampleBufferGetSampleAttachmentsArray(self, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first
+    }
+}
+
+private extension [SCStreamFrameInfo: Any] {
+    var changedArea: BlockRect {
+        let rects = (self[.dirtyRects] as? [NSDictionary] ?? []).compactMap { CGRect(dictionaryRepresentation: $0) }
+        return BlockRect(covering: rects.reduce(CGRect.null) { $0.union($1) }.nonNull)
+    }
+}
+
+private extension CGRect {
+    var nonNull: CGRect { isNull ? .zero : self }
+}
