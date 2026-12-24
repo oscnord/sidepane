@@ -18,8 +18,11 @@ final class ScreenCapture: NSObject, @unchecked Sendable {
         bounds = panel.blocks
     }
 
-    func start(display id: CGDirectDisplayID, panel: Panel) async throws {
+    static func requirePermission() throws {
         guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else { throw Failure.notPermitted }
+    }
+
+    func start(display id: CGDirectDisplayID, panel: Panel) async throws {
         let filter = try await SCContentFilter(display: Self.display(id), excludingWindows: [])
         let stream = SCStream(filter: filter, configuration: .panel(panel), delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: samples)

@@ -59,6 +59,7 @@ final class SessionController {
 
     private func show(on service: DisplayService) async -> Stream.End {
         do {
+            try ScreenCapture.requirePermission()
             let link = try await Link.open(to: service)
             TrustedPeer.remember(link.welcome.peer)
             let stream = try Stream(link: link, display: display(for: link.welcome))
@@ -83,8 +84,10 @@ final class SessionController {
         case .stoppedByDisplay:
             connectsAutomatically = false
         case let .failed(error):
-            Log.session.info("session ended: \(String(describing: error))")
-            problem = connectsAutomatically ? explanation(of: error) : nil
+            Log.session.info("session ended: \(String(describing: error), privacy: .public)")
+            guard connectsAutomatically else { break }
+            problem = explanation(of: error)
+            connectsAutomatically = isTemporary(error)
         }
         if connectsAutomatically { removeDisplayLater() } else { display = nil }
         updatePhase()
@@ -157,6 +160,13 @@ private extension SessionController {
 
     func stepBrightness(by step: Float) {
         brightness = min(max(brightness + step, 0), 1)
+    }
+}
+
+private func isTemporary(_ error: any Error) -> Bool {
+    switch error {
+    case ScreenCapture.Failure.notPermitted, ConnectionError.refused, VirtualDisplay.Failure.unavailable: false
+    default: true
     }
 }
 

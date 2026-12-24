@@ -52,7 +52,7 @@ final class DisplayServer: @unchecked Sendable {
             power.wakeScreen()
             try DisplaySession(connection: connection, panel: panel, renderer: renderer, power: power, onFirstPicture: showWindow).run()
         } catch {
-            Log.session.info("session ended: \(String(describing: error))")
+            Log.session.info("session ended: \(String(describing: error), privacy: .public)")
         }
     }
 
