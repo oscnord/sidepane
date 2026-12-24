@@ -29,7 +29,9 @@ private struct ConnectionRow: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.headline)
-                Text(detail).font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    Text(detail).font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                }
             }
             Spacer()
             switch controller.phase {
@@ -43,7 +45,7 @@ private struct ConnectionRow: View {
 
     private var title: String {
         switch controller.phase {
-        case .searching: "No iMac Found"
+        case .searching: controller.awaitedName.map { "Waiting for \($0)" } ?? "No iMac Found"
         case let .found(service): service.name
         case let .connecting(name), let .showing(name): name
         }
@@ -51,6 +53,8 @@ private struct ConnectionRow: View {
 
     private var detail: String {
         switch controller.phase {
+        case .searching where ThunderboltCable.hasSignal: "Open Sidepane Display on the iMac"
+        case .searching where controller.awaitedName != nil: "No signal on the cable. Connects by itself when it's back."
         case .searching: "Connect the Thunderbolt cable"
         case .found: "Ready"
         case .connecting: "Connecting…"

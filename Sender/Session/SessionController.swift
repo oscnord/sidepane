@@ -23,6 +23,11 @@ final class SessionController {
         if case .showing = phase { true } else { false }
     }
 
+    /// The iMac that will be used as soon as it can be reached.
+    var awaitedName: String? {
+        connectsAutomatically ? TrustedPeer.current?.name : nil
+    }
+
     @ObservationIgnored private let browser = DisplayBrowser()
     @ObservationIgnored private let screenSleep = ScreenSleep()
     @ObservationIgnored private let brightnessKeys = BrightnessKeys()
@@ -87,7 +92,7 @@ final class SessionController {
             Log.session.info("session ended: \(String(describing: error), privacy: .public)")
             guard connectsAutomatically else { break }
             problem = explanation(of: error)
-            connectsAutomatically = isTemporary(error)
+            connectsAutomatically = problem == nil
         }
         if connectsAutomatically { removeDisplayLater() } else { display = nil }
         updatePhase()
@@ -163,14 +168,8 @@ private extension SessionController {
     }
 }
 
-private func isTemporary(_ error: any Error) -> Bool {
-    switch error {
-    case ScreenCapture.Failure.notPermitted, ConnectionError.refused, VirtualDisplay.Failure.unavailable: false
-    default: true
-    }
-}
-
-private func explanation(of error: any Error) -> String {
+/// What the user has to do, or nil when trying again is enough.
+private func explanation(of error: any Error) -> String? {
     switch error {
     case ScreenCapture.Failure.notPermitted:
         "Allow Sidepane in System Settings, Privacy & Security, Screen & System Audio Recording."
@@ -179,6 +178,6 @@ private func explanation(of error: any Error) -> String {
     case VirtualDisplay.Failure.unavailable:
         "macOS couldn't create the extra display."
     default:
-        "Lost the connection to the iMac."
+        nil
     }
 }
