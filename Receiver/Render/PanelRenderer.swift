@@ -5,16 +5,10 @@ import QuartzCore
 
 /// Keeps the picture as a BC7 texture and draws it, with the pointer on top, to the panel.
 final class PanelRenderer: @unchecked Sendable {
-    struct Upload {
-        let area: BlockRect
-        let offset: Int
-    }
-
     enum Failure: Error { case noGPU, unsupportedGPU }
 
-    let device: MTLDevice
-    let pool: UploadPool
-
+    private let device: MTLDevice
+    private let pool: UploadPool
     private let layer: CAMetalLayer
     private let size: CGSize
     private let queue: MTLCommandQueue
@@ -52,11 +46,20 @@ final class PanelRenderer: @unchecked Sendable {
         pointerPipeline = try device.makePipeline("pointer", in: library, format: layer.pixelFormat, blended: true)
     }
 
+    /// Waits until the GPU has finished with an earlier one. Goes to either `draw` or `discard`.
+    func makeUpload() -> Upload {
+        Upload(buffer: pool.take())
+    }
+
+    func discard(_ upload: Upload) {
+        pool.give(upload.buffer)
+    }
+
     /// `completion` runs once the picture is on the GPU, and gets the time it probably still takes to show it.
-    func draw(_ uploads: [Upload], from buffer: MTLBuffer, completion: @escaping @Sendable (CFTimeInterval) -> Void) {
-        let start = CACurrentMediaTime()
-        guard let commands = queue.makeCommandBuffer() else { return pool.give(buffer) }
-        copy(uploads, from: buffer, with: commands)
+    func draw(_ upload: Upload, completion: @escaping @Sendable (CFTimeInterval) -> Void) {
+        let start = CACurrentMediaTime(), buffer = upload.buffer
+        guard let commands = queue.makeCommandBuffer() else { return discard(upload) }
+        copy(upload, with: commands)
         commands.addCompletedHandler { [pool, showDelay] _ in
             pool.give(buffer)
             completion(max(0, showDelay.withLock { $0 } - (CACurrentMediaTime() - start)))
@@ -68,23 +71,30 @@ final class PanelRenderer: @unchecked Sendable {
         }
     }
 
-    func updatePointer(_ change: @escaping @Sendable (inout PointerSprite) -> Void) {
+    func movePointer(to position: CGPoint?) {
         drawing.async { [self] in
-            change(&pointer)
+            pointer.position = position
             render()
         }
     }
 
-    func removePointer() {
+    func setPointerImage(_ pixels: Data, shape: PointerShape) {
+        drawing.async { [self] in
+            pointer.setImage(pixels, shape: shape, device: device)
+            render()
+        }
+    }
+
+    /// Doesn't draw, because that would hold up the first picture of the next session.
+    func forgetPointer() {
         drawing.async { [self] in pointer.position = nil }
     }
 
-    private func copy(_ uploads: [Upload], from buffer: MTLBuffer, with commands: MTLCommandBuffer) {
+    private func copy(_ upload: Upload, with commands: MTLCommandBuffer) {
         guard let blit = commands.makeBlitCommandEncoder() else { return }
-        for upload in uploads {
-            let area = upload.area
+        for (area, offset) in upload.parts {
             blit.copy(
-                from: buffer, sourceOffset: upload.offset,
+                from: upload.buffer, sourceOffset: offset,
                 sourceBytesPerRow: area.bytesPerRow, sourceBytesPerImage: area.byteCount,
                 sourceSize: MTLSize(width: area.width * 4, height: area.height * 4, depth: 1),
                 to: picture, destinationSlice: 0, destinationLevel: 0,

@@ -1,5 +1,4 @@
 import Foundation
-import Metal
 
 /// Turns messages from the MacBook into a picture until the connection ends.
 final class DisplaySession {
@@ -9,9 +8,8 @@ final class DisplaySession {
     private let power: PanelPower
     private let onFirstPicture: () -> Void
 
-    private var buffer: MTLBuffer?
-    private var uploads: [PanelRenderer.Upload] = []
-    private var filled = 0
+    /// What has arrived of the next picture.
+    private var upload: Upload?
     private var hasPicture = false
     private var player: SpeakerPlayer?
     private var camera: CameraCapture?
@@ -25,11 +23,11 @@ final class DisplaySession {
         self.renderer = renderer
         self.power = power
         self.onFirstPicture = onFirstPicture
-        renderer.removePointer()
+        renderer.forgetPointer()
     }
 
     deinit {
-        buffer.map(renderer.pool.give)
+        upload.map(renderer.discard)
     }
 
     func run() throws {
@@ -43,8 +41,8 @@ final class DisplaySession {
         switch MessageKind(rawValue: message.kind) {
         case .tiles: try receiveTiles(message)
         case .present: present(tag: message.tag)
-        case .pointerMoved: movePointer(to: CGPoint(x: Int(message.a), y: Int(message.b)))
-        case .pointerHidden: movePointer(to: nil)
+        case .pointerMoved: renderer.movePointer(to: CGPoint(x: Int(message.a), y: Int(message.b)))
+        case .pointerHidden: renderer.movePointer(to: nil)
         case .pointerImage: try receivePointerImage(message)
         case .brightness: PanelBrightness.set(Float(bitPattern: message.a))
         case .sleepPanel: power.sleepScreen()
@@ -66,24 +64,19 @@ final class DisplaySession {
         guard panel.blocks.contains(area), Int(message.length) == area.byteCount else {
             throw ConnectionError.unexpectedMessage
         }
-        let buffer = buffer ?? renderer.pool.take()
-        self.buffer = buffer
-        guard filled + area.byteCount <= buffer.length else { throw ConnectionError.oversized }
-        try connection.receive(into: UnsafeMutableRawBufferPointer(
-            start: buffer.contents() + filled, count: area.byteCount
-        ))
-        uploads.append(.init(area: area, offset: filled))
-        filled += area.byteCount
+        var upload = upload ?? renderer.makeUpload()
+        let room = upload.add(area)
+        self.upload = upload
+        guard let room else { throw ConnectionError.oversized }
+        try connection.receive(into: room)
     }
 
     private func present(tag: UInt32) {
-        guard let buffer else { return }
-        renderer.draw(uploads, from: buffer) { [connection] wait in
+        guard let upload else { return }
+        self.upload = nil
+        renderer.draw(upload) { [connection] wait in
             try? connection.send(.done, tag: tag, a: UInt32(wait * 1_000_000))
         }
-        self.buffer = nil
-        uploads = []
-        filled = 0
         guard !hasPicture else { return }
         hasPicture = true
         onFirstPicture()
@@ -112,15 +105,11 @@ final class DisplaySession {
         }
     }
 
-    private func movePointer(to position: CGPoint?) {
-        renderer.updatePointer { $0.position = position }
-    }
-
     private func receivePointerImage(_ message: MessageHeader) throws {
         guard let shape = PointerShape(size: message.a, hotSpot: message.b), Int(message.length) == shape.byteCount else {
             throw ConnectionError.unexpectedMessage
         }
         let pixels = try connection.receivePayload(of: message, limit: shape.byteCount)
-        renderer.updatePointer { [device = renderer.device] in $0.setImage(pixels, shape: shape, device: device) }
+        renderer.setPointerImage(pixels, shape: shape)
     }
 }
