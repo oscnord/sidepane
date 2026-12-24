@@ -77,8 +77,11 @@ final class SessionController {
         do {
             try ScreenCapture.requirePermission()
             let link = try await Link.open(to: service)
+            guard connectsAutomatically else { throw CancellationError() }
             TrustedPeer.remember(link.welcome.peer)
-            let stream = try Stream(link: link, display: display(for: link.welcome))
+            let display = try display(for: link.welcome)
+            defer { removeDisplayLater() }
+            let stream = try Stream(link: link, display: display)
             defer { stream.stop() }
             self.stream = stream
             brightness = link.welcome.brightness ?? brightness
@@ -106,7 +109,7 @@ final class SessionController {
             problem = explanation(of: error)
             connectsAutomatically = problem == nil
         }
-        if connectsAutomatically { removeDisplayLater() } else { display = nil }
+        if !connectsAutomatically { display = nil }
         updatePhase()
         retryLater()
     }
