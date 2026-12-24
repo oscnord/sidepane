@@ -1,0 +1,7 @@
+.DS_Store
+.env
+.superpowers/
+build/
+*.xcodeproj/
+Info.plist
+Local.xcconfig

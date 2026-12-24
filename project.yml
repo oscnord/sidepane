@@ -1,0 +1,59 @@
+name: Sidepane
+options:
+  bundleIdPrefix: io.github.oscnord
+  deploymentTarget:
+    macOS: "14.0"
+configFiles:
+  Debug: Signing.xcconfig
+  Release: Signing.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    MARKETING_VERSION: 0.1.0
+    CURRENT_PROJECT_VERSION: 1
+    ENABLE_HARDENED_RUNTIME: YES
+targets:
+  Sidepane:
+    type: application
+    platform: macOS
+    sources:
+      - Shared
+      - path: Sender
+        excludes: ["**/*.metal"]
+      - path: Sender/Codec/BC7.metal
+        buildPhase:
+          copyFiles:
+            destination: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.oscnord.sidepane
+        SWIFT_OBJC_BRIDGING_HEADER: Sender/Display/CGVirtualDisplay.h
+    info:
+      path: Sender/Info.plist
+      properties:
+        LSUIElement: true
+        NSLocalNetworkUsageDescription: Sidepane sends your extra display to the iMac over the cable.
+        NSBonjourServices: [_sidepane._tcp]
+  SidepaneDisplay:
+    type: application
+    platform: macOS
+    sources:
+      - Shared
+      - path: Receiver
+        excludes: ["**/*.metal"]
+      - path: Receiver/Render/Panel.metal
+        buildPhase:
+          copyFiles:
+            destination: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.oscnord.sidepane.display
+        PRODUCT_NAME: Sidepane Display
+        PRODUCT_MODULE_NAME: SidepaneDisplay
+    info:
+      path: Receiver/Info.plist
+      properties:
+        LSUIElement: true
+        NSLocalNetworkUsageDescription: Sidepane Display receives the picture from your MacBook over the cable.
+        NSBonjourServices: [_sidepane._tcp]
