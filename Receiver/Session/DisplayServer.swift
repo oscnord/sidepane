@@ -58,13 +58,18 @@ final class DisplayServer: @unchecked Sendable {
 
     private func greet(_ connection: Connection) throws -> Peer {
         let hello = try connection.receive(.hello, as: Hello.self)
-        guard hello.version == Hello.currentVersion, TrustedPeer.accepts(hello.peer) else {
-            try connection.send(.refused)
-            throw ConnectionError.refused
+        if let refusal = refusal(of: hello) {
+            try connection.send(.refused, a: refusal.rawValue)
+            throw ConnectionError.refused(refusal)
         }
         TrustedPeer.remember(hello.peer)
         try connection.send(.welcome, json: Welcome(peer: .local, panel: panel, brightness: PanelBrightness.current))
         return hello.peer
+    }
+
+    private func refusal(of hello: Hello) -> Refusal? {
+        guard hello.version == Hello.currentVersion else { return .otherVersion }
+        return TrustedPeer.accepts(hello.peer) ? nil : .pairedWithAnother
     }
 
     private func endSession() {

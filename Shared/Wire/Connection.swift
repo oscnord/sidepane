@@ -6,7 +6,7 @@ enum ConnectionError: Error {
     case failed(errno: Int32)
     case oversized
     case unexpectedMessage
-    case refused
+    case refused(Refusal)
 }
 
 /// A TCP connection carrying framed messages. Any thread may send; one thread receives.
@@ -112,7 +112,9 @@ extension Connection {
 
     func receive<Value: Decodable>(_ kind: MessageKind, as type: Value.Type) throws -> Value {
         let header = try receiveHeader()
-        guard header.kind != MessageKind.refused.rawValue else { throw ConnectionError.refused }
+        guard header.kind != MessageKind.refused.rawValue else {
+            throw ConnectionError.refused(Refusal(rawValue: header.a) ?? .pairedWithAnother)
+        }
         guard header.kind == kind.rawValue else { throw ConnectionError.unexpectedMessage }
         return try JSONDecoder().decode(type, from: receivePayload(of: header))
     }

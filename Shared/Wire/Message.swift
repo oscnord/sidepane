@@ -22,6 +22,11 @@ struct Hello: Codable, Sendable {
     let peer: Peer
 }
 
+/// Why the iMac turned a MacBook away.
+enum Refusal: UInt32 {
+    case pairedWithAnother, otherVersion
+}
+
 struct Welcome: Codable, Sendable {
     let peer: Peer
     let panel: Panel

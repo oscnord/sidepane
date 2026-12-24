@@ -211,8 +211,10 @@ private func explanation(of error: any Error) -> String? {
     switch error {
     case ScreenCapture.Failure.notPermitted:
         "Allow Sidepane in System Settings, Privacy & Security, Screen & System Audio Recording."
-    case ConnectionError.refused:
+    case ConnectionError.refused(.pairedWithAnother):
         "The iMac is paired with another Mac. Choose Forget in its menu."
+    case ConnectionError.refused(.otherVersion):
+        "Sidepane and Sidepane Display have different versions. Update both."
     case VirtualDisplay.Failure.unavailable:
         "macOS couldn't create the extra display."
     default:
