@@ -68,6 +68,11 @@ final class SessionController {
         stream?.stop()
     }
 
+    func shutDown() {
+        disconnect()
+        display = nil
+    }
+
     private func show(on service: DisplayService) async -> Stream.End {
         do {
             try ScreenCapture.requirePermission()
