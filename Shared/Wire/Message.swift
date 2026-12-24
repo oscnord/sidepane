@@ -3,6 +3,7 @@ enum MessageKind: UInt32 {
     case tiles, present, done
     case pointerMoved, pointerHidden, pointerImage
     case brightness, sleepPanel, wakePanel
+    case startSound, sound, stopSound, volume
 }
 
 struct MessageHeader {
@@ -24,6 +25,8 @@ struct Welcome: Codable, Sendable {
     let peer: Peer
     let panel: Panel
     let brightness: Float?
+    /// Nil from versions without sound.
+    var playsSound: Bool? = true
 }
 
 /// The receiving Mac's physical screen.

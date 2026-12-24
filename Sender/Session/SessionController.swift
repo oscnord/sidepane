@@ -18,6 +18,12 @@ final class SessionController {
     var brightness: Float = 1 {
         didSet { stream?.control.setBrightness(brightness) }
     }
+    var playsSound = UserDefaults.standard.bool(forKey: "playsSound") {
+        didSet {
+            UserDefaults.standard.set(playsSound, forKey: "playsSound")
+            updateSound()
+        }
+    }
 
     var isShowing: Bool {
         if case .showing = phase { true } else { false }
@@ -73,6 +79,7 @@ final class SessionController {
             brightness = link.welcome.brightness ?? brightness
             phase = .showing(service.name)
             brightnessKeys.start()
+            updateSound()
             let statistics = Task { await publishStats(of: stream) }
             defer { statistics.cancel() }
             return await stream.run()
@@ -161,6 +168,28 @@ private extension SessionController {
     var isPointerOnDisplay: Bool {
         guard stream != nil, let display else { return false }
         return PointerTracker.location.flatMap(display.pixel(at:)) != nil
+    }
+
+    func updateSound() {
+        guard let stream else { return }
+        guard stream.canPlaySound else {
+            if playsSound { problem = "Update Sidepane Display on the iMac to play sound." }
+            return
+        }
+        Task {
+            let isAllowed = playsSound ? await SoundPermission.request() : true
+            guard isAllowed else {
+                playsSound = false
+                problem = "Allow Sidepane in System Settings, Privacy & Security, System Audio Recording Only."
+                return
+            }
+            guard stream === self.stream else { return }
+            do {
+                try stream.playSound(playsSound)
+            } catch {
+                problem = "The sound can't be sent to the iMac."
+            }
+        }
     }
 
     func stepBrightness(by step: Float) {

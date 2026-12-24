@@ -13,6 +13,7 @@ final class DisplaySession {
     private var uploads: [PanelRenderer.Upload] = []
     private var filled = 0
     private var hasPicture = false
+    private var player: SpeakerPlayer?
 
     init(
         connection: Connection, panel: Panel, renderer: PanelRenderer, power: PanelPower,
@@ -47,6 +48,10 @@ final class DisplaySession {
         case .brightness: PanelBrightness.set(Float(bitPattern: message.a))
         case .sleepPanel: power.sleepScreen()
         case .wakePanel: power.wakeScreen()
+        case .startSound: startSound(sampleRate: Double(message.a))
+        case .sound: try playSound(message)
+        case .stopSound: player = nil
+        case .volume: player?.setLevel(.init(volume: Float(bitPattern: message.a), isMuted: message.b != 0))
         case .ping: break
         case .stop: throw ConnectionError.closed
         default: throw ConnectionError.unexpectedMessage
@@ -79,6 +84,21 @@ final class DisplaySession {
         guard !hasPicture else { return }
         hasPicture = true
         onFirstPicture()
+    }
+
+    private func startSound(sampleRate: Double) {
+        player = nil
+        do {
+            player = try SpeakerPlayer(sampleRate: sampleRate)
+        } catch {
+            Log.session.error("can't play sound: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    private func playSound(_ message: MessageHeader) throws {
+        let sound = try connection.receivePayload(of: message)
+        guard sound.count.isMultiple(of: MemoryLayout<StereoFrame>.stride) else { throw ConnectionError.unexpectedMessage }
+        player?.play(sound)
     }
 
     private func movePointer(to position: CGPoint?) {

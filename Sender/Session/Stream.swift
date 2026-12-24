@@ -9,6 +9,7 @@ final class Stream {
     }
 
     let control: ControlChannel
+    let canPlaySound: Bool
 
     private let connection: Connection
     private let display: VirtualDisplay
@@ -18,9 +19,11 @@ final class Stream {
     private let events: AsyncStream<End>
     private let capture: ScreenCapture
     private var pointer: PointerTracker?
+    private var sound: SoundSender?
 
     init(link: Link, display: VirtualDisplay) throws {
         connection = link.connection
+        canPlaySound = link.welcome.playsSound ?? false
         self.display = display
         control = ControlChannel(connection: connection)
         heartbeat = Heartbeat(connection)
@@ -47,8 +50,14 @@ final class Stream {
         return .stoppedByDisplay
     }
 
+    func playSound(_ isOn: Bool) throws {
+        sound = nil
+        if isOn { sound = try SoundSender(connection: connection, control: control) }
+    }
+
     func stop() {
         pointer = nil
+        sound = nil
         capture.stop()
         frames.close()
         connection.cancel()

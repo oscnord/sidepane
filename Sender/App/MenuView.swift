@@ -8,6 +8,7 @@ struct MenuView: View {
             ConnectionRow(controller: controller)
             if controller.isShowing {
                 BrightnessSlider(value: $controller.brightness)
+                Toggle("Play Sound on iMac", isOn: $controller.playsSound)
             }
             if let problem = controller.problem {
                 Label(problem, systemImage: "exclamationmark.triangle")

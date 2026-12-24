@@ -45,6 +45,18 @@ final class ControlChannel: Sendable {
         queue.async { [connection] in try? connection.send(.brightness, a: value.bitPattern) }
     }
 
+    func startSound(sampleRate: Double) {
+        queue.async { [connection] in try? connection.send(.startSound, a: UInt32(sampleRate)) }
+    }
+
+    func stopSound() {
+        queue.async { [connection] in try? connection.send(.stopSound) }
+    }
+
+    func setLevel(_ level: OutputDevice.Level) {
+        queue.async { [connection] in try? connection.send(.volume, a: level.volume.bitPattern, b: level.isMuted ? 1 : 0) }
+    }
+
     func setPanelAwake(_ isAwake: Bool) {
         queue.async { [connection] in try? connection.send(isAwake ? .wakePanel : .sleepPanel) }
     }

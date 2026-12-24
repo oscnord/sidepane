@@ -17,6 +17,7 @@ targets:
   Sidepane:
     type: application
     platform: macOS
+    deploymentTarget: "14.2"
     sources:
       - Shared
       - path: Sender
@@ -34,6 +35,7 @@ targets:
       properties:
         LSUIElement: true
         NSLocalNetworkUsageDescription: Sidepane sends your extra display to the iMac over the cable.
+        NSAudioCaptureUsageDescription: Sidepane plays this Mac's sound on the iMac.
         NSBonjourServices: [_sidepane._tcp]
   SidepaneDisplay:
     type: application
