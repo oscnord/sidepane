@@ -34,6 +34,7 @@ targets:
       path: Sender/Info.plist
       properties:
         LSUIElement: true
+        LSMultipleInstancesProhibited: true
         NSLocalNetworkUsageDescription: Sidepane sends your extra display to the iMac over the cable.
         NSAudioCaptureUsageDescription: Sidepane plays this Mac's sound on the iMac.
         NSBonjourServices: [_sidepane._tcp]
@@ -57,5 +58,6 @@ targets:
       path: Receiver/Info.plist
       properties:
         LSUIElement: true
+        LSMultipleInstancesProhibited: true
         NSLocalNetworkUsageDescription: Sidepane Display receives the picture from your MacBook over the cable.
         NSBonjourServices: [_sidepane._tcp]
