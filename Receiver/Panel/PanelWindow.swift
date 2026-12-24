@@ -36,14 +36,14 @@ final class PanelWindow {
         window.makeKeyAndOrderFront(nil)
         LockScreenSpace.add(window)
         NSApp.activate(ignoringOtherApps: true)
-        NSCursor.hide()
+        OwnPointer.hide()
     }
 
     func hide() {
         guard isShown else { return }
         isShown = false
         window.orderOut(nil)
-        NSCursor.unhide()
+        OwnPointer.show()
     }
 }
 
