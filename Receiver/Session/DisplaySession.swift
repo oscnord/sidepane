@@ -24,7 +24,7 @@ final class DisplaySession {
         self.renderer = renderer
         self.power = power
         self.onFirstPicture = onFirstPicture
-        renderer.pointer.position = nil
+        renderer.removePointer()
     }
 
     deinit {
@@ -102,8 +102,7 @@ final class DisplaySession {
     }
 
     private func movePointer(to position: CGPoint?) {
-        renderer.pointer.position = position
-        renderer.redraw()
+        renderer.updatePointer { $0.position = position }
     }
 
     private func receivePointerImage(_ message: MessageHeader) throws {
@@ -114,7 +113,8 @@ final class DisplaySession {
         }
         let pixels = try connection.receivePayload(of: message, limit: width * height * 4)
         let hotSpot = CGPoint(x: Int(message.b >> 16), y: Int(message.b & 0xFFFF))
-        renderer.pointer.setImage(pixels, width: width, height: height, hotSpot: hotSpot, device: renderer.device)
-        renderer.redraw()
+        renderer.updatePointer { [device = renderer.device] in
+            $0.setImage(pixels, width: width, height: height, hotSpot: hotSpot, device: device)
+        }
     }
 }

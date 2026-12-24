@@ -15,7 +15,6 @@ final class PanelWindow {
         layer.pixelFormat = .bgra8Unorm
         layer.colorspace = CGColorSpace(name: CGColorSpace.displayP3)
         layer.drawableSize = CGSize(width: panel.pixelsWide, height: panel.pixelsHigh)
-        layer.displaySyncEnabled = false
         layer.isOpaque = true
 
         let view = NSView()

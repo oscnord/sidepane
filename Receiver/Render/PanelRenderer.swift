@@ -1,8 +1,8 @@
+import Foundation
 @preconcurrency import Metal
 import QuartzCore
 
 /// Keeps the picture as a BC7 texture and draws it, with the pointer on top, to the panel.
-/// Used from the session's thread only.
 final class PanelRenderer: @unchecked Sendable {
     struct Upload {
         let area: BlockRect
@@ -13,7 +13,6 @@ final class PanelRenderer: @unchecked Sendable {
 
     let device: MTLDevice
     let pool: UploadPool
-    var pointer = PointerSprite()
 
     private let layer: CAMetalLayer
     private let size: CGSize
@@ -21,6 +20,13 @@ final class PanelRenderer: @unchecked Sendable {
     private let picture: MTLTexture
     private let picturePipeline: MTLRenderPipelineState
     private let pointerPipeline: MTLRenderPipelineState
+
+    /// Guards the fields below.
+    private let drawing = DispatchQueue(label: "drawing", qos: .userInteractive)
+    private var pointer = PointerSprite()
+    private var drawnCount = 0
+    private var isShowing = false
+    private var isStale = false
 
     init(layer: CAMetalLayer, panel: Panel) throws {
         guard let device = layer.device, let queue = device.makeCommandQueue() else { throw Failure.noGPU }
@@ -48,14 +54,19 @@ final class PanelRenderer: @unchecked Sendable {
             pool.give(buffer)
             completion()
         }
-        render(with: commands)
         commands.commit()
+        drawing.async { [self] in render() }
     }
 
-    func redraw() {
-        guard let commands = queue.makeCommandBuffer() else { return }
-        render(with: commands)
-        commands.commit()
+    func updatePointer(_ change: @escaping @Sendable (inout PointerSprite) -> Void) {
+        drawing.async { [self] in
+            change(&pointer)
+            render()
+        }
+    }
+
+    func removePointer() {
+        drawing.async { [self] in pointer.position = nil }
     }
 
     private func copy(_ uploads: [Upload], from buffer: MTLBuffer, with commands: MTLCommandBuffer) {
@@ -73,8 +84,10 @@ final class PanelRenderer: @unchecked Sendable {
         blit.endEncoding()
     }
 
-    private func render(with commands: MTLCommandBuffer) {
-        guard let drawable = layer.nextDrawable() else { return }
+    /// Only one picture waits for the panel's refresh at a time, because every other one in line adds a refresh of delay.
+    private func render() {
+        guard !isShowing else { return isStale = true }
+        guard let drawable = layer.nextDrawable(), let commands = queue.makeCommandBuffer() else { return }
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = drawable.texture
         pass.colorAttachments[0].loadAction = .dontCare
@@ -84,7 +97,27 @@ final class PanelRenderer: @unchecked Sendable {
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         drawPointer(with: encoder)
         encoder.endEncoding()
+        awaitShowing(of: drawable)
         commands.present(drawable)
+        commands.commit()
+    }
+
+    private func awaitShowing(of drawable: CAMetalDrawable) {
+        isShowing = true
+        isStale = false
+        drawnCount += 1
+        let number = drawnCount
+        let finish: @Sendable () -> Void = { [weak self] in self?.finishShowing(number) }
+        drawable.addPresentedHandler { [drawing] _ in drawing.async(execute: finish) }
+        // The handler may never run while the window is hidden or the screen sleeps.
+        drawing.asyncAfter(deadline: .now() + 0.1, execute: finish)
+    }
+
+    private func finishShowing(_ number: Int) {
+        guard isShowing, number == drawnCount else { return }
+        isShowing = false
+        guard isStale else { return }
+        render()
     }
 
     private func drawPointer(with encoder: MTLRenderCommandEncoder) {
