@@ -64,7 +64,13 @@ extension Connection {
         let header = MessageHeader(kind: kind.rawValue, tag: tag, a: a, b: b, length: UInt32(payload.count))
         writeLock.lock()
         defer { writeLock.unlock() }
-        try withUnsafeBytes(of: header) { try write([$0, payload]) }
+        do {
+            try withUnsafeBytes(of: header) { try write([$0, payload]) }
+        } catch {
+            // Another message can't follow half of this one.
+            cancel()
+            throw error
+        }
     }
 
     func send(_ kind: MessageKind, json value: some Encodable) throws {

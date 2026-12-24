@@ -59,11 +59,12 @@ final class Stream {
     }
 
     func stop() {
+        // First, because stopping the sound waits for a send that may be stuck.
+        connection.cancel()
         pointer = nil
         sound = nil
         capture.stop()
         frames.close()
-        connection.cancel()
     }
 
     func takeStats() -> StreamStats? {
