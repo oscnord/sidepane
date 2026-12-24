@@ -43,8 +43,7 @@ struct SocketAddress: @unchecked Sendable {
     }
 }
 
+/// Virtual machines and Internet Sharing add bridges of their own, with higher numbers.
 func isThunderboltBridge(interface index: UInt32) -> Bool {
-    var name = [CChar](repeating: 0, count: Int(IF_NAMESIZE))
-    guard if_indextoname(index, &name) != nil else { return false }
-    return name.starts(with: "bridge".utf8CString.dropLast())
+    index != 0 && index == if_nametoindex("bridge0")
 }
