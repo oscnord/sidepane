@@ -1,7 +1,7 @@
 import CoreGraphics
 
 /// An area of the picture counted in 4x4-pixel BC7 blocks.
-struct BlockRect: Equatable {
+struct BlockRect {
     static let bytesPerBlock = 16
 
     var x: Int

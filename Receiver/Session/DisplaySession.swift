@@ -54,7 +54,6 @@ final class DisplaySession {
         case .startCamera: startCamera()
         case .stopCamera: camera = nil
         case .ping: break
-        case .stop: throw ConnectionError.closed
         default: throw ConnectionError.unexpectedMessage
         }
     }

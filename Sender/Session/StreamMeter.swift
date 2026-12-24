@@ -1,7 +1,7 @@
 import Foundation
 import os
 
-struct StreamStats: Equatable, Sendable {
+struct StreamStats: Sendable {
     let framesPerSecond: Int
     let milliseconds: Int
 }

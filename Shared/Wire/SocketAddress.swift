@@ -1,17 +1,16 @@
 import Darwin
 
-struct SocketAddress: @unchecked Sendable {
+struct SocketAddress: Sendable {
     private(set) var storage: sockaddr_in6
 
     init(_ storage: sockaddr_in6) {
         self.storage = storage
     }
 
-    static func any(port: UInt16 = 0) -> SocketAddress {
+    static func any() -> SocketAddress {
         var storage = sockaddr_in6()
         storage.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
         storage.sin6_family = sa_family_t(AF_INET6)
-        storage.sin6_port = port.bigEndian
         return SocketAddress(storage)
     }
 

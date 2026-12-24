@@ -2,8 +2,8 @@ import AudioToolbox
 import CoreAudio
 
 /// A device that plays sound.
-struct OutputDevice: Equatable, Sendable {
-    struct Level: Equatable, Sendable {
+struct OutputDevice: Sendable {
+    struct Level: Sendable {
         var volume: Float
         var isMuted: Bool
     }

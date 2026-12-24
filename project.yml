@@ -89,6 +89,7 @@ targets:
       path: Camera/App/Info.plist
       properties:
         LSUIElement: true
+        CFBundleShortVersionString: $(MARKETING_VERSION)
         NSSystemExtensionUsageDescription: Sidepane Camera lets video apps use the iMac's camera.
   CameraExtension:
     type: system-extension
@@ -109,6 +110,7 @@ targets:
         CFBundleDisplayName: Sidepane Camera
         CFBundlePackageType: SYSX
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
         NSSystemExtensionUsageDescription: Sidepane Camera lets video apps use the iMac's camera.
         CMIOExtension:
           CMIOExtensionMachServiceName: $(TeamIdentifierPrefix)io.github.oscnord.sidepane.camera.extension

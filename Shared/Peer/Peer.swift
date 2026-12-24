@@ -1,6 +1,6 @@
 import Foundation
 
-struct Peer: Codable, Equatable, Sendable {
+struct Peer: Codable, Sendable {
     let id: UUID
     let name: String
 

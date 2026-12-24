@@ -4,7 +4,7 @@ import os
 
 /// Sends everything but the picture, off the main thread so a stalled cable can't freeze the app.
 final class ControlChannel: Sendable {
-    private enum Pointer: Equatable {
+    private enum Pointer {
         case at(CGPoint), hidden
     }
 
