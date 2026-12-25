@@ -6,14 +6,11 @@ import Observation
 @Observable
 final class SessionController {
     enum Phase {
-        case searching
-        case found(DisplayService)
-        case connecting(String)
-        case showing(String)
+        case searching, found, connecting, showing
     }
 
     private(set) var stats: StreamStats?
-    private(set) var problem: String?
+    private(set) var problem: Problem?
     var brightness: Float = 1 {
         didSet { stream?.control.setBrightness(brightness) }
     }
@@ -25,28 +22,41 @@ final class SessionController {
     }
 
     var phase: Phase {
-        guard let target else { return services.first.map(Phase.found) ?? .searching }
-        return isShowing ? .showing(target.name) : .connecting(target.name)
+        guard target != nil else { return found == nil ? .searching : .found }
+        return isShowing ? .showing : .connecting
     }
 
     var isShowing: Bool { stream != nil }
     var display: VirtualDisplay? { displayKeeper.display }
 
-    /// The iMac that will be used as soon as it can be reached.
-    var awaitedName: String? {
-        connectsAutomatically ? TrustedPeer.current?.name : nil
+    /// The iMac in use, on the cable or remembered.
+    var displayName: String? { (target ?? found)?.name ?? TrustedPeer.current?.name }
+
+    /// False for an iMac this Mac hasn't used before.
+    var isKnown: Bool {
+        guard let trusted = TrustedPeer.current else { return false }
+        return found.map { $0.id == trusted.id } ?? true
+    }
+
+    /// Whether the user wants to use the iMac. The phase follows when it can.
+    var isWanted: Bool {
+        get { connectsAutomatically && (target != nil || isKnown) }
+        set { newValue ? connect() : disconnect() }
     }
 
     private var services: [DisplayService] = []
+    private var found: DisplayService? {
+        services.first { $0.id == TrustedPeer.current?.id } ?? services.first
+    }
     /// The iMac this Mac is connected or connecting to.
     private var target: DisplayService?
     private var stream: Stream?
+    private var connectsAutomatically = true
     @ObservationIgnored private let browser = DisplayBrowser()
     @ObservationIgnored private let screenSleep = ScreenSleep()
     @ObservationIgnored private let brightnessKeys = BrightnessKeys()
     @ObservationIgnored private let brightnessIndicator = BrightnessIndicator()
     @ObservationIgnored private let displayKeeper = DisplayKeeper()
-    @ObservationIgnored private var connectsAutomatically = true
     @ObservationIgnored private var retryDelay = Duration.zero
 
     func start() {
@@ -58,10 +68,19 @@ final class SessionController {
         brightnessKeys.onStep = { [weak self] in self?.stepBrightness(by: $0) }
     }
 
-    func connect(to service: DisplayService) {
-        guard target == nil else { return }
+    func shutDown() {
+        disconnect()
+        displayKeeper.remove()
+    }
+
+    private func connect() {
         connectsAutomatically = true
         problem = nil
+        if let found { connect(to: found) }
+    }
+
+    private func connect(to service: DisplayService) {
+        guard target == nil else { return }
         target = service
         Log.info("connecting")
         Task {
@@ -70,15 +89,11 @@ final class SessionController {
         }
     }
 
-    func disconnect() {
+    private func disconnect() {
         connectsAutomatically = false
         Log.info("disconnecting")
-        stream?.control.disconnect()
-    }
-
-    func shutDown() {
-        disconnect()
-        displayKeeper.remove()
+        guard let stream else { return displayKeeper.remove() }
+        stream.control.disconnect()
     }
 
     private func show(on service: DisplayService) async -> Stream.End {
@@ -112,6 +127,7 @@ final class SessionController {
         target = nil
         stream = nil
         stats = nil
+        problem = nil
         switch end {
         case .stoppedByDisplay:
             Log.info("session ended on the iMac")
@@ -119,7 +135,7 @@ final class SessionController {
         case let .failed(error):
             Log.info("session ended: \(error)")
             guard connectsAutomatically else { break }
-            problem = explanation(of: error)
+            problem = Problem(endingSession: error)
             connectsAutomatically = problem == nil
         }
         if !connectsAutomatically { displayKeeper.remove() }
@@ -187,23 +203,23 @@ private extension SessionController {
         guard let stream else { return }
         problem = nil
         guard stream.canPlaySound else {
-            if playsSound { problem = "Update Sidepane Display on the iMac to play sound." }
+            if playsSound { problem = .soundNeedsUpdate }
             return
         }
         Task {
             let isAllowed = playsSound ? await SoundPermission.request() : true
+            guard stream === self.stream else { return }
             guard isAllowed else {
                 playsSound = false
-                problem = "Allow Sidepane in System Settings, Privacy & Security, System Audio Recording Only."
+                problem = .soundNotAllowed
                 return
             }
-            guard stream === self.stream else { return }
             do {
                 try await stream.playSound(playsSound)
                 Log.info(playsSound ? "sound on" : "sound off")
             } catch {
                 Log.error("can't send sound: \(error)")
-                problem = "The sound can't be sent to the iMac."
+                if stream === self.stream { problem = .soundFailed }
             }
         }
     }
@@ -211,21 +227,5 @@ private extension SessionController {
     func stepBrightness(by step: Float) {
         brightness = min(max(brightness + step, 0), 1)
         if let display { brightnessIndicator.show(brightness, on: display.id) }
-    }
-}
-
-/// What the user has to do, or nil when trying again is enough.
-private func explanation(of error: any Error) -> String? {
-    switch error {
-    case ScreenCapture.Failure.notPermitted:
-        "Allow Sidepane in System Settings, Privacy & Security, Screen & System Audio Recording."
-    case ConnectionError.refused(.pairedWithAnother):
-        "The iMac is paired with another Mac. Choose Forget in its menu."
-    case ConnectionError.refused(.otherVersion):
-        "Sidepane and Sidepane Display have different versions. Update both."
-    case VirtualDisplay.Failure.unavailable:
-        "macOS couldn't create the extra display."
-    default:
-        nil
     }
 }
