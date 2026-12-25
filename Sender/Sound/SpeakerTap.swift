@@ -39,12 +39,15 @@ final class SpeakerTap {
     }
 
     deinit {
-        if let callback {
-            AudioDeviceStop(device, callback)
-            AudioDeviceDestroyIOProcID(device, callback)
+        // Stopping waits for sound that is still being sent.
+        DispatchQueue.global(qos: .userInitiated).async { [tap, device, callback] in
+            if let callback {
+                AudioDeviceStop(device, callback)
+                AudioDeviceDestroyIOProcID(device, callback)
+            }
+            AudioHardwareDestroyAggregateDevice(device)
+            AudioHardwareDestroyProcessTap(tap)
         }
-        AudioHardwareDestroyAggregateDevice(device)
-        AudioHardwareDestroyProcessTap(tap)
     }
 
     /// A tap can only be read through a device that contains it.

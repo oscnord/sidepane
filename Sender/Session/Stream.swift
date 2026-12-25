@@ -20,6 +20,7 @@ final class Stream {
     private let camera: CameraFeed?
     private var pointer: PointerTracker?
     private var sound: SoundSender?
+    private var playsSound = false
 
     init(link: Link, display: VirtualDisplay) throws {
         connection = link.connection
@@ -50,15 +51,19 @@ final class Stream {
         return await end
     }
 
-    func playSound(_ isOn: Bool) throws {
+    func playSound(_ isOn: Bool) async throws {
+        playsSound = isOn
         sound = nil
-        if isOn { sound = try SoundSender(connection: connection, control: control) }
+        guard isOn else { return }
+        let started = try await SoundSender(connection: connection, control: control)
+        // It may have been switched off in the meantime.
+        if playsSound { sound = started }
     }
 
     func stop() {
-        // First, because stopping the sound waits for a send that may be stuck.
         connection.cancel()
         pointer = nil
+        playsSound = false
         sound = nil
         frames.close()
     }

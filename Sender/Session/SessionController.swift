@@ -183,7 +183,7 @@ private extension SessionController {
             }
             guard stream === self.stream else { return }
             do {
-                try stream.playSound(playsSound)
+                try await stream.playSound(playsSound)
                 Log.info(playsSound ? "sound on" : "sound off")
             } catch {
                 Log.error("can't send sound: \(error)")

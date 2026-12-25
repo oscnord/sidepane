@@ -1,13 +1,13 @@
 import CoreAudio
 
 /// Plays this Mac's sound on the iMac for as long as it exists. Headphones keep working as usual.
-@MainActor
 final class SoundSender {
     private let tap: SpeakerTap
     private let level: LevelObserver
     private let control: ControlChannel
 
-    init(connection: Connection, control: ControlChannel) throws {
+    /// Runs off the main thread, because Core Audio can take seconds right after this Mac wakes up.
+    init(connection: Connection, control: ControlChannel) async throws {
         guard let speakers = OutputDevice(uid: OutputDevice.builtInSpeakers) else { throw SpeakerTap.Failure.unavailable }
         tap = try SpeakerTap { try? connection.send(.sound, payload: $0) }
         control.startSound(sampleRate: tap.sampleRate)
