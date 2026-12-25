@@ -10,6 +10,7 @@ final class SessionController {
     }
 
     private(set) var stats: StreamStats?
+    private(set) var history = StreamHistory()
     private(set) var problem: Problem?
     var brightness: Float = 1 {
         didSet { stream?.control.setBrightness(brightness) }
@@ -124,6 +125,7 @@ final class SessionController {
     }
 
     private func finish(_ end: Stream.End) {
+        if isShowing { history.addInterruption() }
         target = nil
         stream = nil
         stats = nil
@@ -138,7 +140,10 @@ final class SessionController {
             problem = Problem(endingSession: error)
             connectsAutomatically = problem == nil
         }
-        if !connectsAutomatically { displayKeeper.remove() }
+        if !connectsAutomatically {
+            displayKeeper.remove()
+            history = StreamHistory()
+        }
         retryLater()
     }
 
@@ -188,6 +193,7 @@ final class SessionController {
             try await Task.sleep(for: .seconds(1))
             let latest = stream.takeStats()
             stats = latest.framesPerSecond > 0 ? latest : nil
+            history.add(latest)
             if !latest.isIdle { Log.debug("\(latest)") }
         }
     }

@@ -6,8 +6,14 @@ struct MenuFooter: View {
 
     var body: some View {
         HStack {
-            Text(text).font(.subheadline).monospacedDigit().foregroundStyle(.quiet)
-            Spacer()
+            Text(text)
+                .font(.subheadline)
+                .monospacedDigit()
+                .foregroundStyle(.quiet)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
+            if controller.isShowing { HistoryBars(history: controller.history) }
             Button("Settings", systemImage: "gearshape") { showsSettings.toggle() }
                 .buttonStyle(GearStyle(isOn: showsSettings))
                 .accessibilityValue(showsSettings ? "Open" : "Closed")
@@ -20,7 +26,7 @@ struct MenuFooter: View {
     /// Empty while connected and nothing moves.
     private var text: String {
         guard controller.isShowing else { return "Sidepane" }
-        return controller.stats.map { "\($0.framesPerSecond) fps · \($0.milliseconds) ms delay" } ?? ""
+        return controller.stats.map { "\($0.framesPerSecond) fps · \($0.milliseconds) ms" } ?? ""
     }
 }
 
