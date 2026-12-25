@@ -27,7 +27,7 @@ just run                     # builds Sidepane, installs it and opens it
 just build SidepaneDisplay   # builds the iMac app
 ```
 
-Copy `build/Build/Products/Release/Sidepane Display.app` to the iMac's Applications folder and open it. If you turn on Remote Login on the iMac and put its address in `.env`, `just deploy` does the building and copying for you.
+Copy `build/Build/Products/Release/Sidepane Display.app` to the iMac's Applications folder and open it. If macOS won't open it, go to Privacy & Security in System Settings and choose Open Anyway. If you turn on Remote Login on the iMac and put its address in `.env`, `just deploy` does the building and copying for you.
 
 ```sh
 DISPLAY_HOST=alex@imac.local
