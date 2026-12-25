@@ -17,7 +17,6 @@ final class Stream {
     private let meter = StreamMeter()
     private let heartbeat: Heartbeat
     private let replies: ReplyReader
-    private let capture: ScreenCapture
     private let camera: CameraFeed?
     private var pointer: PointerTracker?
     private var sound: SoundSender?
@@ -35,18 +34,14 @@ final class Stream {
             frames.finish(tag).map { meter.record(.now - $0 + wait) }
         }, onCameraFrame: { [camera] in camera?.show($0) })
 
-        let fail: @Sendable (any Error) -> Void = { [connection] error in
-            if connection.cancel() { Log.info("the picture stopped: \(error)") }
-        }
-        capture = ScreenCapture(display: display, frames: frames, onStop: fail)
-        try FramePump(connection: connection, panel: display.panel, frames: frames, onFailure: fail).start()
+        try FramePump(connection: connection, panel: display.panel, frames: frames).start()
     }
 
     /// Runs until the connection ends, which every failure leads to.
     func run() async -> End {
         async let end = replies.run()
         do {
-            try await capture.start()
+            try await display.capture.deliver(to: frames)
         } catch {
             connection.cancel()
             return .failed(error)
@@ -65,7 +60,6 @@ final class Stream {
         connection.cancel()
         pointer = nil
         sound = nil
-        capture.stop()
         frames.close()
     }
 

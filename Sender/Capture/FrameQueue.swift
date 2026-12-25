@@ -20,6 +20,7 @@ final class FrameQueue: @unchecked Sendable {
 
     func offer(_ frame: CapturedFrame) {
         locked {
+            guard !isClosed else { return }
             var frame = frame
             if let older = waiting {
                 frame.changed = frame.changed.union(older.changed)

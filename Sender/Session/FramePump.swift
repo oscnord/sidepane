@@ -1,6 +1,6 @@
 import Foundation
 
-/// Encodes and sends frames on its own thread until the queue closes.
+/// Encodes and sends frames on its own thread until the queue closes, and then ends the connection.
 final class FramePump: @unchecked Sendable {
     /// Small enough that a pointer message never waits long behind a frame.
     private static let stripBytes = 1 << 20
@@ -8,12 +8,10 @@ final class FramePump: @unchecked Sendable {
     private let connection: Connection
     private let encoder: BlockEncoder
     private let frames: FrameQueue
-    private let onFailure: @Sendable (Error) -> Void
 
-    init(connection: Connection, panel: Panel, frames: FrameQueue, onFailure: @escaping @Sendable (Error) -> Void) throws {
+    init(connection: Connection, panel: Panel, frames: FrameQueue) throws {
         self.connection = connection
         self.frames = frames
-        self.onFailure = onFailure
         encoder = try BlockEncoder(panel: panel)
     }
 
@@ -21,8 +19,9 @@ final class FramePump: @unchecked Sendable {
         Thread.start(named: "frame pump") { [self] in
             do {
                 while let (tag, frame) = frames.next() { try send(frame, tag: tag) }
+                connection.cancel()
             } catch {
-                onFailure(error)
+                if connection.cancel() { Log.info("the picture stopped: \(error)") }
             }
         }
     }

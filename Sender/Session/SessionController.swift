@@ -98,7 +98,7 @@ final class SessionController {
             defer { statistics.cancel() }
             let start = ContinuousClock.now
             let end = await stream.run()
-            if start.duration(to: .now) > .seconds(1) { retryDelay = .zero }
+            if start.duration(to: .now) > .milliseconds(100) { retryDelay = .zero }
             return end
         } catch {
             return .failed(error)

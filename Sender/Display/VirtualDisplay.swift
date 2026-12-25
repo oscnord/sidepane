@@ -12,6 +12,7 @@ final class VirtualDisplay {
 
     let id: CGDirectDisplayID
     let panel: Panel
+    let capture: ScreenCapture
     private let display: CGVirtualDisplay
 
     init(panel: Panel, peer: Peer) throws {
@@ -40,6 +41,11 @@ final class VirtualDisplay {
         self.display = display
         self.panel = panel
         id = display.displayID
+        capture = ScreenCapture(display: id, panel: panel)
+    }
+
+    isolated deinit {
+        capture.stop()
     }
 
     var pixelsPerPoint: CGFloat {

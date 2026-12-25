@@ -1,33 +1,39 @@
 import CoreMedia
 @preconcurrency import ScreenCaptureKit
 
-/// Delivers every change on a display to a frame queue.
+/// Delivers every change on a display to the newest frame queue, and keeps running between connections.
 final class ScreenCapture: NSObject, @unchecked Sendable {
     enum Failure: Error { case notPermitted, displayMissing }
 
-    private let frames: FrameQueue
     private let display: CGDirectDisplayID
     private let panel: Panel
-    private let onStop: @Sendable (Error) -> Void
     private let samples = DispatchQueue(label: "capture", qos: .userInteractive)
     @MainActor private var stream: SCStream?
-    /// Only used on the `samples` queue.
-    private var hasFullFrame = false
+    /// Both are only used on the `samples` queue.
+    private var frames: FrameQueue?
+    private var latest: CMSampleBuffer?
 
-    @MainActor
-    init(display: VirtualDisplay, frames: FrameQueue, onStop: @escaping @Sendable (Error) -> Void) {
-        self.display = display.id
-        self.frames = frames
-        self.onStop = onStop
-        panel = display.panel
+    init(display: CGDirectDisplayID, panel: Panel) {
+        self.display = display
+        self.panel = panel
     }
 
     static func requirePermission() throws {
         guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else { throw Failure.notPermitted }
     }
 
+    /// Begins with the whole picture, at once if the capture is already running.
     @MainActor
-    func start() async throws {
+    func deliver(to frames: FrameQueue) async throws {
+        samples.async { [self] in
+            self.frames = frames
+            if let latest { frames.offer(CapturedFrame(sample: latest, time: .now, changed: panel.blocks)) }
+        }
+        if stream == nil { try await start() }
+    }
+
+    @MainActor
+    private func start() async throws {
         let filter = try await SCContentFilter(display: Self.display(display), excludingWindows: [])
         let stream = SCStream(filter: filter, configuration: .panel(panel), delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: samples)
@@ -38,6 +44,7 @@ final class ScreenCapture: NSObject, @unchecked Sendable {
     @MainActor
     func stop() {
         stream?.stopCapture { _ in }
+        stream = nil
     }
 
     /// A new display takes a moment to show up.
@@ -54,14 +61,19 @@ final class ScreenCapture: NSObject, @unchecked Sendable {
 extension ScreenCapture: SCStreamOutput, SCStreamDelegate {
     func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
         guard let info = sample.frameInfo, info[.status] as? Int == SCFrameStatus.complete.rawValue else { return }
-        let changed = hasFullFrame ? info.changedArea.clamped(to: panel.blocks) : panel.blocks
+        let changed = latest == nil ? panel.blocks : info.changedArea.clamped(to: panel.blocks)
         guard changed.byteCount > 0 else { return }
-        hasFullFrame = true
-        frames.offer(CapturedFrame(sample: sample, time: .now, changed: changed))
+        latest = sample
+        frames?.offer(CapturedFrame(sample: sample, time: .now, changed: changed))
     }
 
     func stream(_ stream: SCStream, didStopWithError error: any Error) {
-        onStop(error)
+        Log.error("the capture stopped: \(error)")
+        Task { @MainActor in self.stream = nil }
+        samples.async { [self] in
+            latest = nil
+            frames?.close()
+        }
     }
 }
 
