@@ -3,6 +3,7 @@ set dotenv-load
 ssh := "ssh " + env("DISPLAY_SSH_OPTIONS", "")
 host := env("DISPLAY_HOST", "")
 products := "build/Build/Products/Release"
+driver := "/Library/Audio/Plug-Ins/HAL/Sidepane Microphone.driver"
 
 generate:
     xcodegen generate --quiet
@@ -30,3 +31,7 @@ camera: generate
     ditto "{{products}}/Sidepane Camera.app" "/Applications/Sidepane Camera.app"
     touch "/Applications/Sidepane Camera.app"
     open "/Applications/Sidepane Camera.app"
+
+# Build the driver for the iMac's microphone and install it, which asks for an administrator's password
+microphone: (build "SidepaneMicrophone")
+    osascript -e "do shell script \"rm -rf '{{driver}}' && ditto '{{justfile_directory()}}/{{products}}/Sidepane Microphone.driver' '{{driver}}' && chown -R root:wheel '{{driver}}' && killall coreaudiod\" with administrator privileges"

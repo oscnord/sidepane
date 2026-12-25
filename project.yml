@@ -70,7 +70,30 @@ targets:
         NSHumanReadableCopyright: Copyright © 2026 Oscar Nord. MIT licence.
         NSLocalNetworkUsageDescription: Sidepane Display receives the picture from your MacBook over the cable.
         NSCameraUsageDescription: Your MacBook's video apps can use this iMac's camera.
+        NSMicrophoneUsageDescription: Apps on your MacBook can use this iMac's microphone.
         NSBonjourServices: [_sidepane._tcp]
+  SidepaneMicrophone:
+    type: bundle
+    platform: macOS
+    sources: [Microphone]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.oscnord.sidepane.microphone
+        PRODUCT_NAME: Sidepane Microphone
+        WRAPPER_EXTENSION: driver
+        GCC_SYMBOLS_PRIVATE_EXTERN: YES
+        GCC_TREAT_WARNINGS_AS_ERRORS: YES
+    dependencies:
+      - sdk: CoreAudio.framework
+      - sdk: CoreFoundation.framework
+    info:
+      path: Microphone/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFPlugInFactories:
+          1E3D6A0B-6B0E-4B0F-9C55-5C1C0B6C2F7A: CreateMicrophoneDriver
+        CFPlugInTypes:
+          443ABAB8-E7B3-491A-B985-BEB9187030DB: [1E3D6A0B-6B0E-4B0F-9C55-5C1C0B6C2F7A]
   SidepaneCamera:
     type: application
     platform: macOS

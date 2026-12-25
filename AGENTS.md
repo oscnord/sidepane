@@ -10,6 +10,7 @@ Two macOS apps in Swift and Metal that turn a 5K iMac into a display for a MacBo
 | `Receiver/` | Sidepane Display, the iMac app |
 | `Shared/` | Compiled into both |
 | `Camera/` | The camera extension and the app that installs it |
+| `Microphone/` | The audio driver behind "iMac Microphone", in C |
 
 `project.yml` generates the Xcode project and every `Info.plist`. Edit that, not the output.
 
@@ -21,6 +22,7 @@ Two macOS apps in Swift and Metal that turn a 5K iMac into a display for a MacBo
 | `just run` | Build, install and open the MacBook app |
 | `just deploy` | Build, install and open the iMac app over SSH |
 | `just camera` | Build the camera and open its installer |
+| `just microphone` | Build and install the audio driver. Someone has to type an administrator's password |
 
 - Quit Sidepane with `osascript -e 'quit app id "io.github.oscnord.sidepane"'`, never `pkill`: macOS 27 reopens a killed menu bar app.
 - Never run two copies of Sidepane.
@@ -41,7 +43,7 @@ Two macOS apps in Swift and Metal that turn a 5K iMac into a display for a MacBo
 - Look up private functions with `privateSymbol` and handle nil.
 - Keep display sync on in `PanelRenderer`, with one picture waiting at a time. Without sync, scrolling tears. Each extra picture adds a refresh of delay.
 - Never render inside `addPresentedHandler`. It crashes on a recursive lock.
-- Run the iMac's camera only while an app on the MacBook uses it.
+- Run the iMac's camera and microphone only while an app on the MacBook uses them.
 - macOS replaces the camera extension only when its build number goes up, which `just camera` handles. Reopen Sidepane afterwards.
 - Load shaders with `makeLibrary(shader:)`. They compile at launch, so no Metal toolchain is needed to build.
 

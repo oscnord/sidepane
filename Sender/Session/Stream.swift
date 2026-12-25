@@ -18,14 +18,16 @@ final class Stream {
     private let heartbeat: Heartbeat
     private let replies: ReplyReader
     private let camera: CameraFeed?
+    private let microphone: MicrophoneFeed?
     private var pointer: PointerTracker?
     private var sound: SoundSender?
     private var playsSound = false
 
-    init(link: Link, display: VirtualDisplay) throws {
+    init(link: Link, display: VirtualDisplay, microphone: MicrophoneFeed?) throws {
         connection = link.connection
         canPlaySound = link.welcome.playsSound ?? false
         self.display = display
+        self.microphone = microphone
         control = ControlChannel(connection: connection)
         heartbeat = Heartbeat(connection)
         let sendsCamera = link.welcome.sendsCamera ?? false
@@ -33,7 +35,8 @@ final class Stream {
 
         replies = ReplyReader(connection: connection, onDone: { [frames, meter] tag, wait in
             frames.finish(tag).map { meter.record(.now - $0 + wait) }
-        }, onCameraFrame: { [camera] in camera?.show($0) })
+        }, onCameraFrame: { [camera] in camera?.show($0) }, onMicrophoneSound: { microphone?.play($0, sampleRate: $1) })
+        microphone?.connect { [control] in control.setMicrophone(isOn: $0) }
 
         try FramePump(connection: connection, panel: display.panel, frames: frames).start()
     }
@@ -66,6 +69,7 @@ final class Stream {
 
     func stop() {
         connection.cancel()
+        microphone?.connect(onUse: nil)
         pointer = nil
         playsSound = false
         sound = nil

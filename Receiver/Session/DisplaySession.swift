@@ -13,6 +13,7 @@ final class DisplaySession {
     private var hasPicture = false
     private var player: SpeakerPlayer?
     private var camera: CameraCapture?
+    private var microphone: MicrophoneCapture?
 
     init(
         connection: Connection, panel: Panel, renderer: PanelRenderer, power: PanelPower,
@@ -58,6 +59,8 @@ final class DisplaySession {
         case .volume: player?.setLevel(.init(volume: Float(bitPattern: message.a), isMuted: message.b != 0))
         case .startCamera: startCamera()
         case .stopCamera: camera = nil
+        case .startMicrophone: startMicrophone()
+        case .stopMicrophone: microphone = nil
         case .ping: break
         default: throw ConnectionError.unexpectedMessage
         }
@@ -107,6 +110,14 @@ final class DisplaySession {
             camera = try CameraCapture(connection: connection)
         } catch {
             Log.error("can't use the camera: \(error)")
+        }
+    }
+
+    private func startMicrophone() {
+        do {
+            microphone = try MicrophoneCapture(connection: connection)
+        } catch {
+            Log.error("can't use the microphone: \(error)")
         }
     }
 

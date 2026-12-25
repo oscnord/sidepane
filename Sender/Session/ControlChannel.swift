@@ -61,6 +61,10 @@ final class ControlChannel: Sendable {
         queue.async { [connection] in try? connection.send(isOn ? .startCamera : .stopCamera) }
     }
 
+    func setMicrophone(isOn: Bool) {
+        queue.async { [connection] in try? connection.send(isOn ? .startMicrophone : .stopMicrophone) }
+    }
+
     func setPanelAwake(_ isAwake: Bool) {
         queue.async { [connection] in try? connection.send(isAwake ? .wakePanel : .sleepPanel) }
     }

@@ -89,7 +89,7 @@ final class SessionController {
             TrustedPeer.remember(link.welcome.peer)
             let display = try displayKeeper.display(for: link.welcome)
             defer { displayKeeper.removeLater() }
-            let stream = try Stream(link: link, display: display)
+            let stream = try Stream(link: link, display: display, microphone: displayKeeper.microphone)
             defer { stream.stop() }
             self.stream = stream
             Log.info("showing")
