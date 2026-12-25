@@ -30,10 +30,15 @@ final class DisplaySession {
         upload.map(renderer.discard)
     }
 
+    /// Returns when the MacBook disconnects, and throws when the connection is lost.
     func run() throws {
         let heartbeat = Heartbeat(connection)
         try withExtendedLifetime(heartbeat) {
-            while true { try handle(connection.receiveHeader()) }
+            while true {
+                let message = try connection.receiveHeader()
+                guard message.kind != MessageKind.stop.rawValue else { return }
+                try handle(message)
+            }
         }
     }
 
@@ -78,6 +83,7 @@ final class DisplaySession {
         }
         guard !hasPicture else { return }
         hasPicture = true
+        Log.info("first picture")
         onFirstPicture()
     }
 

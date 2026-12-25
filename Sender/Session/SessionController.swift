@@ -46,6 +46,7 @@ final class SessionController {
     @ObservationIgnored private let brightnessKeys = BrightnessKeys()
     @ObservationIgnored private let displayKeeper = DisplayKeeper()
     @ObservationIgnored private var connectsAutomatically = true
+    @ObservationIgnored private var retryDelay = Duration.zero
 
     func start() {
         browser.onChange = { [weak self] in self?.servicesChanged($0) }
@@ -70,7 +71,7 @@ final class SessionController {
     func disconnect() {
         connectsAutomatically = false
         Log.info("disconnecting")
-        stream?.stop()
+        stream?.control.disconnect()
     }
 
     func shutDown() {
@@ -95,7 +96,10 @@ final class SessionController {
             updateSound()
             let statistics = Task { try await publishStats(of: stream) }
             defer { statistics.cancel() }
-            return await stream.run()
+            let start = ContinuousClock.now
+            let end = await stream.run()
+            if start.duration(to: .now) > .seconds(1) { retryDelay = .zero }
+            return end
         } catch {
             return .failed(error)
         }
@@ -137,9 +141,12 @@ final class SessionController {
         connect(to: service)
     }
 
+    /// At once after a session that lasted, then after longer and longer pauses.
     private func retryLater() {
+        let delay = retryDelay
+        retryDelay = min(max(delay * 2, .milliseconds(100)), .seconds(1))
         Task {
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: delay)
             connectIfTrusted()
         }
     }

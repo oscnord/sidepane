@@ -64,4 +64,12 @@ final class ControlChannel: Sendable {
     func setPanelAwake(_ isAwake: Bool) {
         queue.async { [connection] in try? connection.send(isAwake ? .wakePanel : .sleepPanel) }
     }
+
+    /// Tells the iMac first, so it doesn't wait for this Mac to come back.
+    func disconnect() {
+        queue.async { [connection] in
+            try? connection.send(.stop)
+            connection.cancel()
+        }
+    }
 }

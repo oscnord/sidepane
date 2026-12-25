@@ -10,6 +10,7 @@ final class PanelWindow {
 
     private let window = KeyWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
     private var isShown = false
+    private var hiding: Task<Void, any Error>?
 
     init(panel: Panel, device: MTLDevice) {
         layer.device = device
@@ -30,6 +31,7 @@ final class PanelWindow {
     }
 
     func show() {
+        stopHiding()
         guard !isShown, let screen = NSScreen.screens.first else { return }
         isShown = true
         window.setFrame(screen.frame, display: true)
@@ -40,10 +42,26 @@ final class PanelWindow {
     }
 
     func hide() {
+        stopHiding()
         guard isShown else { return }
         isShown = false
         window.orderOut(nil)
         OwnPointer.show()
+        Log.info("picture hidden")
+    }
+
+    /// Leaves the last picture up for a moment, because most interruptions are over before that.
+    func hideLater() {
+        guard hiding == nil else { return }
+        hiding = Task {
+            try await Task.sleep(for: .seconds(2))
+            hide()
+        }
+    }
+
+    private func stopHiding() {
+        hiding?.cancel()
+        hiding = nil
     }
 }
 

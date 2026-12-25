@@ -20,7 +20,10 @@ final class DisplayServer: @unchecked Sendable {
         self.panel = panel
         window = PanelWindow(panel: panel, device: device)
         renderer = try PanelRenderer(layer: window.layer, panel: panel)
-        window.onEscape = { [weak self] in self?.stopSession() }
+        window.onEscape = { [weak self] in
+            self?.stopSession()
+            self?.window.hide()
+        }
     }
 
     func start() throws {
@@ -48,6 +51,8 @@ final class DisplayServer: @unchecked Sendable {
             setPeer(peer)
             power.wakeScreen()
             try DisplaySession(connection: connection, panel: panel, renderer: renderer, power: power, onFirstPicture: showWindow).run()
+            Log.info("session ended by the MacBook")
+            Task { @MainActor in window.hide() }
         } catch {
             Log.info("session ended: \(error)")
         }
@@ -73,7 +78,7 @@ final class DisplayServer: @unchecked Sendable {
         lock.withLock { active = nil }
         power.letScreenSleep()
         setPeer(nil)
-        Task { @MainActor in window.hide() }
+        Task { @MainActor in window.hideLater() }
     }
 
     private func showWindow() {
