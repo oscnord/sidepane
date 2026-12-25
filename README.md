@@ -1,8 +1,6 @@
 # Sidepane
 
-I had a 2019 5K iMac that I hardly used, standing next to my MacBook Pro, and I wanted it to be a monitor. With one app on each Mac and a Thunderbolt cable between them, the iMac becomes a 5K display running at 60 fps.
-
-The iMac's speakers, camera and microphone work from the MacBook too, and the brightness keys control its screen.
+Sidepane turns a 5K iMac into a 60 fps monitor for a MacBook, with one app on each Mac and a Thunderbolt cable between them. The iMac's speakers, camera and microphone work too, and so do the brightness keys.
 
 <p align="center">
   <picture>
