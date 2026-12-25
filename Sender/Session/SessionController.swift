@@ -84,6 +84,7 @@ final class SessionController {
             try ScreenCapture.requirePermission()
             let link = try await Link.open(to: service)
             guard connectsAutomatically else { throw CancellationError() }
+            if PlugWake.isRecent { UserActivity.declare() }
             TrustedPeer.remember(link.welcome.peer)
             let display = try displayKeeper.display(for: link.welcome)
             defer { displayKeeper.removeLater() }
@@ -136,7 +137,7 @@ final class SessionController {
     }
 
     private func connectIfTrusted() {
-        guard target == nil, connectsAutomatically, !screenSleep.isAsleep, let trusted = TrustedPeer.current,
+        guard target == nil, connectsAutomatically, !screenSleep.isAsleep || PlugWake.isRecent, let trusted = TrustedPeer.current,
               let service = services.first(where: { $0.id == trusted.id }) else { return }
         connect(to: service)
     }
