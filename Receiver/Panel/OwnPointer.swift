@@ -13,6 +13,8 @@ enum OwnPointer {
 
     static func hide() {
         _ = allowedInBackground
+        // Hiding twice would take showing twice to undo.
+        show()
         CGDisplayHideCursor(CGMainDisplayID())
     }
 

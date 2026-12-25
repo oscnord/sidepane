@@ -28,6 +28,11 @@ final class PanelWindow {
         window.canBecomeVisibleWithoutLogin = true
         window.backgroundColor = .black
         window.onEscape = { [weak self] in self?.onEscape() }
+        // macOS brings the pointer back when the screen wakes up.
+        NSWorkspace.shared.notificationCenter
+            .addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.keepPointerHidden() }
+            }
     }
 
     func show() {
@@ -57,6 +62,10 @@ final class PanelWindow {
             try await Task.sleep(for: .seconds(2))
             hide()
         }
+    }
+
+    private func keepPointerHidden() {
+        if isShown { OwnPointer.hide() }
     }
 
     private func stopHiding() {
