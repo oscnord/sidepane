@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsRows: View {
     var body: some View {
         VStack(spacing: 0) {
+            MenuDivider().padding(.bottom, 5)
             OpenAtLoginRow()
             DebugLogRow()
             if !BrightnessKeys.isAllowed {
@@ -12,7 +13,6 @@ struct SettingsRows: View {
             MenuDivider().padding(.vertical, 5)
             AboutAndQuitRows()
         }
-        .padding(.top, 5)
         .padding(.bottom, 8)
     }
 }
