@@ -35,8 +35,14 @@ final class BrightnessKeys {
     private func handle(_ event: CGEvent, type: CGEventType) -> Bool {
         if type == .tapDisabledByTimeout, let tap { CGEvent.tapEnable(tap: tap, enable: true) }
         guard let press = BrightnessPress(event, type: type), isActive() else { return false }
-        if press.isDown { onStep(press.isUp ? 1.0 / 16 : -1.0 / 16) }
+        let step = stepSize(for: event)
+        if press.isDown { onStep(press.isUp ? step : -step) }
         return true
+    }
+
+    /// Shift and Option take quarter steps, as they do on a MacBook.
+    private func stepSize(for event: CGEvent) -> Float {
+        event.flags.isSuperset(of: [.maskShift, .maskAlternate]) ? 1.0 / 64 : 1.0 / 16
     }
 }
 
