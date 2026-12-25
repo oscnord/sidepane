@@ -82,4 +82,9 @@ private final class KeyWindow: NSWindow {
     override func keyDown(with event: NSEvent) {
         if Int(event.keyCode) == kVK_Escape { onEscape() }
     }
+
+    /// Keeps shortcuts like Quit and Hide from reaching the app behind the picture.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        event.modifierFlags.contains(.command) || super.performKeyEquivalent(with: event)
+    }
 }

@@ -1,37 +1,26 @@
-import AppKit
+import SwiftUI
 
 @main
 @MainActor
-enum ReceiverApp {
+enum Launcher {
     private static let delegate = AppDelegate()
 
     static func main() {
+        guard LoginScreen.isActive else { return ReceiverApp.main() }
         NSApplication.shared.delegate = delegate
         NSApplication.shared.run()
     }
 }
 
-@MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var server: DisplayServer?
-    private var menu: StatusMenu?
+private struct ReceiverApp: App {
+    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        Log.started()
-        do {
-            let server = try DisplayServer()
-            if !LoginScreen.isActive {
-                let menu = StatusMenu()
-                server.onPeerChange = { menu.peer = $0 }
-                self.menu = menu
-                CameraCapture.requestAccess()
-                MicrophoneCapture.requestAccess()
-            }
-            try server.start()
-            self.server = server
-        } catch {
-            Log.error("can't start: \(error)")
-            NSApp.terminate(nil)
+    var body: some Scene {
+        MenuBarExtra {
+            DisplayMenu(peer: delegate.peer)
+        } label: {
+            Image(nsImage: .panes(isShowing: delegate.peer != nil))
         }
+        .menuBarExtraStyle(.window)
     }
 }
