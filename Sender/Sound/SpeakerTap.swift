@@ -15,7 +15,6 @@ final class SpeakerTap {
     init(onSound: @escaping @Sendable (UnsafeRawBufferPointer) -> Void) throws {
         let description = CATapDescription(excludingProcesses: [], deviceUID: OutputDevice.builtInSpeakers, stream: 0)
         description.name = "Sidepane"
-        description.isMixdown = true
         description.isPrivate = true
         description.muteBehavior = .mutedWhenTapped
         AudioHardwareCreateProcessTap(description, &tap)
