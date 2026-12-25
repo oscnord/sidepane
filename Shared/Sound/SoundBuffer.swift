@@ -4,8 +4,8 @@ typealias StereoFrame = SIMD2<Float>
 
 /// Evens out the gaps between packets. One thread writes and the sound card reads.
 final class SoundBuffer: @unchecked Sendable {
-    /// 25 ms at 48 kHz: one packet, one read by the sound card and a little to spare.
-    private static let target = 1200
+    /// 38 ms at 48 kHz: one packet, one read by the sound card and enough for a hiccup of about 15 ms.
+    private static let target = 1800
     private static let limit = target * 4
     private static let capacity = 1 << 14
 

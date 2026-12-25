@@ -5,6 +5,7 @@ final class SpeakerPlayer {
     private let player: SoundPlayer
     private let device = OutputDevice.current
     private let ownLevel: OutputDevice.Level?
+    private var knownGaps = 0
 
     init(sampleRate: Double) throws {
         ownLevel = device?.level
@@ -18,6 +19,9 @@ final class SpeakerPlayer {
 
     func play(_ sound: Data) {
         player.play(sound)
+        guard player.gaps > knownGaps else { return }
+        knownGaps = player.gaps
+        Log.debug("sound was interrupted")
     }
 
     func setLevel(_ level: OutputDevice.Level) {

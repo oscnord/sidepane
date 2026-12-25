@@ -15,7 +15,8 @@ final class Connection: @unchecked Sendable {
     static let timeout = 3
 
     private let descriptor: Int32
-    private let writeLock = NSLock()
+    /// Takes turns, unlike a lock, so sound and pointer never wait for a whole picture.
+    private let sending = DispatchQueue(label: "sending", qos: .userInteractive)
     private let isCancelled = OSAllocatedUnfairLock(initialState: false)
 
     init(descriptor: Int32) {
@@ -74,10 +75,8 @@ extension Connection {
         payload: UnsafeRawBufferPointer = UnsafeRawBufferPointer(start: nil, count: 0)
     ) throws {
         let header = MessageHeader(kind: kind.rawValue, tag: tag, a: a, b: b, length: UInt32(payload.count))
-        writeLock.lock()
-        defer { writeLock.unlock() }
         do {
-            try withUnsafeBytes(of: header) { try write([$0, payload]) }
+            try sending.sync { try withUnsafeBytes(of: header) { try write([$0, payload]) } }
         } catch {
             // Another message can't follow half of this one.
             if cancel() { Log.info("can't send \(kind): \(error)") }
