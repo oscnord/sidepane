@@ -44,6 +44,7 @@ final class SessionController {
     @ObservationIgnored private let browser = DisplayBrowser()
     @ObservationIgnored private let screenSleep = ScreenSleep()
     @ObservationIgnored private let brightnessKeys = BrightnessKeys()
+    @ObservationIgnored private let brightnessIndicator = BrightnessIndicator()
     @ObservationIgnored private let displayKeeper = DisplayKeeper()
     @ObservationIgnored private var connectsAutomatically = true
     @ObservationIgnored private var retryDelay = Duration.zero
@@ -197,6 +198,7 @@ private extension SessionController {
 
     func stepBrightness(by step: Float) {
         brightness = min(max(brightness + step, 0), 1)
+        if let display { brightnessIndicator.show(brightness, on: display.id) }
     }
 }
 
