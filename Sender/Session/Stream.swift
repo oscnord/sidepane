@@ -67,6 +67,11 @@ final class Stream {
         if playsSound { sound = started }
     }
 
+    /// Ends the session as a broken cable would, so a new one starts at once.
+    func interrupt() {
+        connection.cancel()
+    }
+
     func stop() {
         connection.cancel()
         microphone?.connect(onUse: nil)

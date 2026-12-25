@@ -53,6 +53,7 @@ final class SessionController {
         browser.onChange = { [weak self] in self?.servicesChanged($0) }
         browser.start()
         screenSleep.onChange = { [weak self] in self?.screensChanged(isAsleep: $0) }
+        SoundSystem.onRestart { [weak self] in self?.soundSystemRestarted() }
         brightnessKeys.isActive = { [weak self] in self?.isPointerOnDisplay ?? false }
         brightnessKeys.onStep = { [weak self] in self?.stepBrightness(by: $0) }
     }
@@ -137,6 +138,17 @@ final class SessionController {
         guard !isAsleep else { return }
         Task { await stream?.showPicture() }
         connectIfTrusted()
+    }
+
+    /// The tap and the microphone are gone then, and a new session makes them again.
+    private func soundSystemRestarted() {
+        Log.info("sound system restarted")
+        Task {
+            // It finds the devices one by one.
+            try? await Task.sleep(for: .seconds(3))
+            displayKeeper.forgetMicrophone()
+            stream?.interrupt()
+        }
     }
 
     private func connectIfTrusted() {

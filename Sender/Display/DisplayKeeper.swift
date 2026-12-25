@@ -32,4 +32,9 @@ final class DisplayKeeper {
         microphone?.hide()
         microphone = nil
     }
+
+    /// For when the driver has started over, which hides the microphone too.
+    func forgetMicrophone() {
+        microphone = nil
+    }
 }
