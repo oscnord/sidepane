@@ -8,7 +8,7 @@ struct SidepaneApp: App {
         MenuBarExtra {
             MenuView(controller: delegate.controller)
         } label: {
-            Image(nsImage: .panes(isShowing: delegate.controller.isShowing))
+            Image(nsImage: .panes(isShowing: delegate.controller.isShowing, hasProblem: delegate.controller.problem != nil))
         }
         .menuBarExtraStyle(.window)
     }

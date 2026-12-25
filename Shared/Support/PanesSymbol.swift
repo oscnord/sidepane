@@ -20,16 +20,30 @@ struct Pane: Shape {
 }
 
 extension NSImage {
-    /// The two panes for the menu bar. The right one is an outline while no picture is showing.
-    static func panes(isShowing: Bool) -> NSImage {
+    /// The two panes for the menu bar. The right one is an outline while no picture is showing,
+    /// and an exclamation mark when the user has to do something.
+    static func panes(isShowing: Bool, hasProblem: Bool = false) -> NSImage {
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { square in
             fill(Pane(isLeft: true).path(in: square))
-            isShowing ? fill(Pane(isLeft: false).path(in: square)) : outline(Pane(isLeft: false, inset: 0.7).path(in: square))
+            if hasProblem {
+                fill(exclamationMark)
+            } else if isShowing {
+                fill(Pane(isLeft: false).path(in: square))
+            } else {
+                outline(Pane(isLeft: false, inset: 0.7).path(in: square))
+            }
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = "Sidepane"
+        image.accessibilityDescription = hasProblem ? "Sidepane needs attention" : "Sidepane"
         return image
+    }
+
+    /// As tall as the pane it stands in for.
+    private static var exclamationMark: Path {
+        var mark = Path(roundedRect: CGRect(x: 11.1, y: 5.2, width: 3, height: 8), cornerRadius: 1.5)
+        mark.addEllipse(in: CGRect(x: 11, y: 14, width: 3.2, height: 3.2))
+        return mark
     }
 
     private static func fill(_ path: Path) {
