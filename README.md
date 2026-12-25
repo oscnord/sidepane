@@ -2,7 +2,7 @@
 
 I had a 2019 5K iMac that I hardly used, standing next to my MacBook Pro, and I wanted it to be a monitor. With one app on each Mac and a Thunderbolt cable between them, the iMac becomes a 5K display running at 60 fps.
 
-The iMac's speakers and camera work from the MacBook too, and the brightness keys control its screen.
+The iMac's speakers, camera and microphone work from the MacBook too, and the brightness keys control its screen.
 
 ## How it works
 
@@ -52,6 +52,18 @@ just camera
 ```
 
 Then turn on Sidepane Camera in System Settings, under General > Login Items & Extensions > Camera Extensions, and reopen Sidepane. Pick iMac Camera in your video app, and allow the camera on the iMac when it asks.
+
+### Microphone
+
+The microphone needs a small audio driver on the MacBook. This builds and installs it, and asks for your password:
+
+```sh
+just microphone
+```
+
+Sound stops for a few seconds while it does. The iMac asks once if Sidepane Display may use its microphone. Allow that before you connect, because the picture covers the question.
+
+Then pick iMac Microphone in your call or recording app. The iMac only listens while an app on the MacBook is using it.
 
 ## Licence
 
