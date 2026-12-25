@@ -41,14 +41,18 @@ final class Stream {
     /// Runs until the connection ends, which every failure leads to.
     func run() async -> End {
         async let end = replies.run()
+        await showPicture()
+        pointer = PointerTracker(display: display, control: control)
+        return await end
+    }
+
+    /// At the start, and again after the screens have slept.
+    func showPicture() async {
         do {
             try await display.capture.deliver(to: frames)
         } catch {
-            connection.cancel()
-            return .failed(error)
+            if connection.cancel() { Log.error("can't capture the display: \(error)") }
         }
-        pointer = PointerTracker(display: display, control: control)
-        return await end
     }
 
     func playSound(_ isOn: Bool) async throws {

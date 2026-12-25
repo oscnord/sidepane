@@ -68,11 +68,13 @@ extension ScreenCapture: SCStreamOutput, SCStreamDelegate {
     }
 
     func stream(_ stream: SCStream, didStopWithError error: any Error) {
-        Log.error("the capture stopped: \(error)")
+        // macOS stops it when the screens go to sleep, and then the sound goes on without a picture.
+        let isAsleep = CGDisplayIsAsleep(display) != 0
+        if !isAsleep { Log.error("the capture stopped: \(error)") }
         Task { @MainActor in self.stream = nil }
         samples.async { [self] in
             latest = nil
-            frames?.close()
+            if !isAsleep { frames?.close() }
         }
     }
 }

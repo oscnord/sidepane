@@ -133,7 +133,9 @@ final class SessionController {
     private func screensChanged(isAsleep: Bool) {
         Log.info(isAsleep ? "screens asleep" : "screens awake")
         stream?.control.setPanelAwake(!isAsleep)
-        if !isAsleep { connectIfTrusted() }
+        guard !isAsleep else { return }
+        Task { await stream?.showPicture() }
+        connectIfTrusted()
     }
 
     private func connectIfTrusted() {
