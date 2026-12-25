@@ -24,7 +24,7 @@ final class Connection: @unchecked Sendable {
         setOption(IPPROTO_TCP, TCP_NODELAY, Int32(1))
         setOption(SOL_SOCKET, SO_SNDBUF, Int32(4 << 20))
         setOption(SOL_SOCKET, SO_RCVBUF, Int32(4 << 20))
-        setOption(SOL_SOCKET, SO_RCVTIMEO, timeval(tv_sec: Self.timeout, tv_usec: 0))
+        giveUpReceiving(after: .seconds(Self.timeout))
         setOption(SOL_SOCKET, SO_SNDTIMEO, timeval(tv_sec: Self.timeout, tv_usec: 0))
     }
 
@@ -41,6 +41,11 @@ final class Connection: @unchecked Sendable {
             throw ConnectionError.failed(errno: errno)
         }
         return connection
+    }
+
+    func giveUpReceiving(after silence: Duration) {
+        let (seconds, attoseconds) = silence.components
+        setOption(SOL_SOCKET, SO_RCVTIMEO, timeval(tv_sec: Int(seconds), tv_usec: Int32(attoseconds / 1_000_000_000_000)))
     }
 
     /// Unblocks any thread using the connection; it can't be used afterwards. False if that was already so.
