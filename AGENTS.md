@@ -28,7 +28,10 @@ Two macOS apps in Swift and Metal that turn a 5K iMac into a display for a MacBo
 ## Checking a change
 
 - There are no tests. Run both apps on the real pair of Macs and look at the result.
-- fps and delay are logged every second at debug level under the subsystem `io.github.oscnord.sidepane`.
+- Both apps log what they do, with fps and delay every second, under the subsystem `io.github.oscnord.sidepane`.
+- With Keep a Debug Log on in an app's menu, the same lines go to `~/Library/Logs/Sidepane.log` or `~/Library/Logs/Sidepane Display.log`. Read both after a problem. The default for it is `keepsDebugLog`.
+- Log through `Log`, and never log names or addresses.
+- Installing or updating any app can make macOS cut the connection. The log then shows `can't send` with errno 32.
 - Do not add tests unless asked.
 
 ## Rules that are easy to break

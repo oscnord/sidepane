@@ -36,8 +36,7 @@ final class Stream {
         }, onCameraFrame: { [camera] in camera?.show($0) })
 
         let fail: @Sendable (any Error) -> Void = { [connection] error in
-            Log.session.info("can't send the picture: \(String(describing: error), privacy: .public)")
-            connection.cancel()
+            if connection.cancel() { Log.info("the picture stopped: \(error)") }
         }
         capture = ScreenCapture(display: display, frames: frames, onStop: fail)
         try FramePump(connection: connection, panel: display.panel, frames: frames, onFailure: fail).start()
@@ -70,7 +69,8 @@ final class Stream {
         frames.close()
     }
 
-    func takeStats() -> StreamStats? {
-        meter.take()
+    /// Since the last call.
+    func takeStats() -> StreamStats {
+        meter.take(skipped: frames.takeSkipped())
     }
 }

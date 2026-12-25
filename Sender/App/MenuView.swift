@@ -94,11 +94,14 @@ private struct MainDisplayToggle: View {
 private struct SettingsRows: View {
     @State private var opensAtLogin = OpenAtLogin.isOn
     @State private var hasBrightnessKeys = BrightnessKeys.isAllowed
+    @AppStorage(DebugLog.key) private var keepsDebugLog = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Toggle("Open at Login", isOn: $opensAtLogin)
                 .onChange(of: opensAtLogin) { OpenAtLogin.set($1) }
+            Toggle("Keep a Debug Log", isOn: $keepsDebugLog)
+                .onChange(of: keepsDebugLog) { Log.started() }
             if !hasBrightnessKeys {
                 Button("Allow Brightness Keys…") { BrightnessKeys.requestAccess() }
             }

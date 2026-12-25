@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import os
 
 enum ConnectionError: Error {
     case closed
@@ -15,6 +16,7 @@ final class Connection: @unchecked Sendable {
 
     private let descriptor: Int32
     private let writeLock = NSLock()
+    private let isCancelled = OSAllocatedUnfairLock(initialState: false)
 
     init(descriptor: Int32) {
         self.descriptor = descriptor
@@ -41,9 +43,14 @@ final class Connection: @unchecked Sendable {
         return connection
     }
 
-    /// Unblocks any thread using the connection; it can't be used afterwards.
-    func cancel() {
+    /// Unblocks any thread using the connection; it can't be used afterwards. False if that was already so.
+    @discardableResult
+    func cancel() -> Bool {
         shutdown(descriptor, SHUT_RDWR)
+        return isCancelled.withLock { isCancelled in
+            defer { isCancelled = true }
+            return !isCancelled
+        }
     }
 
     private func setOption<Value>(_ level: Int32, _ name: Int32, _ value: Value) {
@@ -68,7 +75,7 @@ extension Connection {
             try withUnsafeBytes(of: header) { try write([$0, payload]) }
         } catch {
             // Another message can't follow half of this one.
-            cancel()
+            if cancel() { Log.info("can't send \(kind): \(error)") }
             throw error
         }
     }

@@ -44,12 +44,12 @@ final class DisplayServer: @unchecked Sendable {
             let peer = try greet(connection)
             lock.withLock { active = connection }
             defer { endSession() }
-            Log.session.info("showing \(peer.name, privacy: .private)")
+            Log.info("showing")
             setPeer(peer)
             power.wakeScreen()
             try DisplaySession(connection: connection, panel: panel, renderer: renderer, power: power, onFirstPicture: showWindow).run()
         } catch {
-            Log.session.info("session ended: \(String(describing: error), privacy: .public)")
+            Log.info("session ended: \(error)")
         }
     }
 

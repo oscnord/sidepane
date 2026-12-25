@@ -1,7 +1,12 @@
 /// Keeps the extra display through short interruptions, so windows stay where they were.
 @MainActor
 final class DisplayKeeper {
-    private(set) var display: VirtualDisplay?
+    private(set) var display: VirtualDisplay? {
+        didSet {
+            guard (display == nil) != (oldValue == nil) else { return }
+            Log.info(display == nil ? "extra display removed" : "extra display created")
+        }
+    }
     private var removal: Task<Void, any Error>?
 
     func display(for welcome: Welcome) throws -> VirtualDisplay {

@@ -56,12 +56,14 @@ final class CameraFeed: @unchecked Sendable {
         guard let queue = copy?.takeRetainedValue() else { return }
         frames = queue
         CMIODeviceStartStream(device, sink)
+        Log.info("camera in use")
         onUse(true)
     }
 
     private func close() {
         guard frames != nil else { return }
         frames = nil
+        Log.info("camera no longer in use")
         onUse(false)
         guard let device, let sink = device.sink else { return }
         CMIODeviceStopStream(device, sink)

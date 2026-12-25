@@ -18,6 +18,7 @@ final class PanelPower {
 
     func sleepScreen() {
         letScreenSleep()
+        Log.info("screen asleep")
         _ = try? Process.run(URL(filePath: "/usr/bin/pmset"), arguments: ["displaysleepnow"])
     }
 }

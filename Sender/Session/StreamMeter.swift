@@ -1,9 +1,18 @@
 import Foundation
 import os
 
-struct StreamStats: Sendable {
+struct StreamStats: Sendable, CustomStringConvertible {
     let framesPerSecond: Int
     let milliseconds: Int
+    let worstMilliseconds: Int
+    let skipped: Int
+
+    /// Nothing changed on the display.
+    var isIdle: Bool { framesPerSecond == 0 && skipped == 0 }
+
+    var description: String {
+        "\(framesPerSecond) fps, \(milliseconds) ms, worst \(worstMilliseconds) ms, \(skipped) skipped"
+    }
 }
 
 final class StreamMeter: Sendable {
@@ -13,14 +22,20 @@ final class StreamMeter: Sendable {
         delays.withLock { $0.append(delay) }
     }
 
-    /// Stats since the last call, or nil when nothing changed on the display.
-    func take() -> StreamStats? {
+    func take(skipped: Int) -> StreamStats {
         let delays = delays.withLock { delays in
             defer { delays = [] }
             return delays
         }
-        guard !delays.isEmpty else { return nil }
-        let median = delays.sorted()[delays.count / 2]
-        return StreamStats(framesPerSecond: delays.count, milliseconds: Int((median / .milliseconds(1)).rounded()))
+        let sorted = delays.sorted()
+        let median = sorted.isEmpty ? .zero : sorted[sorted.count / 2]
+        return StreamStats(
+            framesPerSecond: sorted.count, milliseconds: median.milliseconds,
+            worstMilliseconds: (sorted.last ?? .zero).milliseconds, skipped: skipped
+        )
     }
+}
+
+private extension Duration {
+    var milliseconds: Int { Int((self / .milliseconds(1)).rounded()) }
 }

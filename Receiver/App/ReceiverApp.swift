@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menu: StatusMenu?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Log.started()
         do {
             let server = try DisplayServer()
             if !LoginScreen.isActive {
@@ -28,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             try server.start()
             self.server = server
         } catch {
-            Log.session.error("can't start: \(String(describing: error))")
+            Log.error("can't start: \(error)")
             NSApp.terminate(nil)
         }
     }

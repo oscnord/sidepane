@@ -9,7 +9,7 @@ enum OpenAtLogin {
         do {
             try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
         } catch {
-            Log.session.error("open at login: \(error.localizedDescription)")
+            Log.error("open at login: \(error)")
         }
     }
 }

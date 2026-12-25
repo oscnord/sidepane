@@ -13,7 +13,7 @@ final class DisplayBrowser {
         let context = Unmanaged.passUnretained(self).toOpaque()
         handle = DNSServiceHandle { reference in
             DNSServiceBrowse(reference, 0, 0, ServiceRecord.type, nil, { _, flags, interface, error, name, _, domain, context in
-                if error != kDNSServiceErr_NoError { Log.session.error("can't look for displays: \(error)") }
+                if error != kDNSServiceErr_NoError { Log.error("can't look for displays: \(error)") }
                 guard error == kDNSServiceErr_NoError, isThunderboltBridge(interface: interface),
                       let name = name.map({ String(cString: $0) }), let domain = domain.map({ String(cString: $0) })
                 else { return }

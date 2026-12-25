@@ -33,7 +33,7 @@ final class SpeakerPlayer {
     deinit {
         engine.stop()
         device?.level = ownLevel
-        Log.session.info("sound stopped after \(self.buffer.gaps) gaps")
+        Log.info("sound stopped after \(buffer.gaps) gaps")
     }
 
     func play(_ sound: Data) {

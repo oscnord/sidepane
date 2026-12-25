@@ -15,13 +15,25 @@ final class FrameQueue: @unchecked Sendable {
     private var waiting: CapturedFrame?
     private var inFlight: [UInt32: ContinuousClock.Instant] = [:]
     private var lastTag: UInt32 = 0
+    private var skipped = 0
     private var isClosed = false
 
     func offer(_ frame: CapturedFrame) {
         locked {
             var frame = frame
-            if let skipped = waiting { frame.changed = frame.changed.union(skipped.changed) }
+            if let older = waiting {
+                frame.changed = frame.changed.union(older.changed)
+                skipped += 1
+            }
             waiting = frame
+        }
+    }
+
+    /// How many frames were replaced by a newer one since the last call.
+    func takeSkipped() -> Int {
+        locked {
+            defer { skipped = 0 }
+            return skipped
         }
     }
 

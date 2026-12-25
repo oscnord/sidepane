@@ -60,6 +60,7 @@ final class SessionController {
         connectsAutomatically = true
         problem = nil
         target = service
+        Log.info("connecting")
         Task {
             let end = await show(on: service)
             finish(end)
@@ -68,6 +69,7 @@ final class SessionController {
 
     func disconnect() {
         connectsAutomatically = false
+        Log.info("disconnecting")
         stream?.stop()
     }
 
@@ -87,6 +89,7 @@ final class SessionController {
             let stream = try Stream(link: link, display: display)
             defer { stream.stop() }
             self.stream = stream
+            Log.info("showing")
             brightness = link.welcome.brightness ?? brightness
             brightnessKeys.start()
             updateSound()
@@ -104,9 +107,10 @@ final class SessionController {
         stats = nil
         switch end {
         case .stoppedByDisplay:
+            Log.info("session ended on the iMac")
             connectsAutomatically = false
         case let .failed(error):
-            Log.session.info("session ended: \(String(describing: error), privacy: .public)")
+            Log.info("session ended: \(error)")
             guard connectsAutomatically else { break }
             problem = explanation(of: error)
             connectsAutomatically = problem == nil
@@ -117,11 +121,12 @@ final class SessionController {
 
     private func servicesChanged(_ services: [DisplayService]) {
         self.services = services
-        Log.session.info("displays on the cable: \(services.count)")
+        Log.info("displays on the cable: \(services.count)")
         connectIfTrusted()
     }
 
     private func screensChanged(isAsleep: Bool) {
+        Log.info(isAsleep ? "screens asleep" : "screens awake")
         stream?.control.setPanelAwake(!isAsleep)
         if !isAsleep { connectIfTrusted() }
     }
@@ -142,8 +147,9 @@ final class SessionController {
     private func publishStats(of stream: Stream) async throws {
         while true {
             try await Task.sleep(for: .seconds(1))
-            stats = stream.takeStats()
-            if let stats { Log.session.debug("\(stats.framesPerSecond) fps, \(stats.milliseconds) ms") }
+            let latest = stream.takeStats()
+            stats = latest.framesPerSecond > 0 ? latest : nil
+            if !latest.isIdle { Log.debug("\(latest)") }
         }
     }
 }
@@ -171,7 +177,9 @@ private extension SessionController {
             guard stream === self.stream else { return }
             do {
                 try stream.playSound(playsSound)
+                Log.info(playsSound ? "sound on" : "sound off")
             } catch {
+                Log.error("can't send sound: \(error)")
                 problem = "The sound can't be sent to the iMac."
             }
         }

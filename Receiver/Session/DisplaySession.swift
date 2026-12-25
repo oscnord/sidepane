@@ -86,7 +86,7 @@ final class DisplaySession {
         do {
             player = try SpeakerPlayer(sampleRate: sampleRate)
         } catch {
-            Log.session.error("can't play sound: \(String(describing: error), privacy: .public)")
+            Log.error("can't play sound: \(error)")
         }
     }
 
@@ -100,7 +100,7 @@ final class DisplaySession {
         do {
             camera = try CameraCapture(connection: connection)
         } catch {
-            Log.session.error("can't use the camera: \(String(describing: error), privacy: .public)")
+            Log.error("can't use the camera: \(error)")
         }
     }
 
