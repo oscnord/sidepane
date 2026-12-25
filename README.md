@@ -39,6 +39,8 @@ DEVELOPMENT_TEAM = ABCDE12345
 
 Plug in the cable, open both apps and click Connect in Sidepane's menu on the MacBook. The first time, macOS asks you to allow Screen & System Audio Recording. After that the two find each other on their own. Press Esc on the iMac to disconnect.
 
+It also works with the MacBook's lid closed, if you have a keyboard and mouse connected to it. Plug in the iMac and the MacBook wakes up by itself.
+
 The iMac remembers the first MacBook that connects and turns away any other. Choose Forget in its menu if you want to switch. What goes over the cable isn't encrypted.
 
 ### Camera
