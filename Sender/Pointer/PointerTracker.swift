@@ -9,6 +9,8 @@ final class PointerTracker {
     private var timer: Timer?
     private var lastPixel: CGPoint?
     private var lastShape: Int32?
+    private var shake = PointerShake()
+    private var magnification: CGFloat = 1
 
     static var location: CGPoint? { CGEvent(source: nil)?.location }
 
@@ -45,15 +47,24 @@ final class PointerTracker {
         let pixel = SystemCursor.isVisible ? Self.location.flatMap(display.pixel(at:)) : nil
         guard pixel != lastPixel else { return }
         lastPixel = pixel
+        if let pixel, NSEvent.pressedMouseButtons == 0 { shake.move(to: pixel.x) }
         control.movePointer(to: pixel)
     }
 
     private func updateShape() {
-        let shape = SystemCursor.shape
-        guard shape != lastShape || shape == nil, let cursor = NSCursor.currentSystem,
-              let image = PointerImage(cursor, scale: display.pixelsPerPoint) else { return }
+        let shape = SystemCursor.shape, magnification = nextMagnification
+        guard shape != lastShape || shape == nil || magnification != self.magnification, let cursor = NSCursor.currentSystem,
+              let image = PointerImage(cursor, scale: display.pixelsPerPoint * magnification) else { return }
         lastShape = shape
+        self.magnification = magnification
         control.setPointerImage(image)
+    }
+
+    /// Grows and shrinks in a few steps.
+    private var nextMagnification: CGFloat {
+        let target: CGFloat = shake.isActive ? 4 : 1
+        let next = magnification + (target - magnification) * 0.4
+        return abs(target - next) < 0.1 ? target : next
     }
 }
 
