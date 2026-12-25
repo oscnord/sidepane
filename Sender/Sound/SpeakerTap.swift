@@ -3,13 +3,11 @@ import Foundation
 
 /// Takes the sound meant for this Mac's own speakers, which stay silent for as long as this exists.
 final class SpeakerTap {
-    enum Failure: Error { case unavailable }
-
     let sampleRate: Double
 
     private var tap = AudioObjectID(kAudioObjectUnknown)
     private var device = AudioObjectID(kAudioObjectUnknown)
-    private var callback: AudioDeviceIOProcID?
+    private var cycle: DeviceCycle?
 
     /// `onSound` gets interleaved stereo floats.
     init(onSound: @escaping @Sendable (UnsafeRawBufferPointer) -> Void) throws {
@@ -22,28 +20,22 @@ final class SpeakerTap {
               format.isInterleavedStereoFloat
         else {
             sampleRate = 0
-            throw Failure.unavailable
+            throw DeviceCycle.Failure.unavailable
         }
         sampleRate = format.mSampleRate
         AudioHardwareCreateAggregateDevice(Self.device(for: description), &device)
         // Listening must not keep this Mac awake once the sound has stopped.
         AudioObjectID(kAudioObjectSystemObject)
             .write(UInt32(1), to: kAudioHardwarePropertySleepingIsAllowed, scope: kAudioObjectPropertyScopeGlobal)
-        let queue = DispatchQueue(label: "sound", qos: .userInteractive)
-        AudioDeviceCreateIOProcIDWithBlock(&callback, device, queue) { _, input, _, _, _ in
+        cycle = try DeviceCycle(device) { input, _ in
             let sound = input.pointee.mBuffers
             onSound(UnsafeRawBufferPointer(start: sound.mData, count: Int(sound.mDataByteSize)))
         }
-        guard AudioDeviceStart(device, callback) == noErr else { throw Failure.unavailable }
     }
 
     deinit {
-        // Stopping waits for sound that is still being sent.
-        DispatchQueue.global(qos: .userInitiated).async { [tap, device, callback] in
-            if let callback {
-                AudioDeviceStop(device, callback)
-                AudioDeviceDestroyIOProcID(device, callback)
-            }
+        DispatchQueue.global(qos: .userInitiated).async { [tap, device, cycle] in
+            cycle?.stop()
             AudioHardwareDestroyAggregateDevice(device)
             AudioHardwareDestroyProcessTap(tap)
         }

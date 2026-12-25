@@ -35,6 +35,22 @@ struct OutputDevice: Sendable {
     }
 }
 
+extension OutputDevice {
+    init?(uid: String) {
+        var address = AudioObjectPropertyAddress(kAudioHardwarePropertyTranslateUIDToDevice, scope: kAudioObjectPropertyScopeGlobal)
+        var name = uid as CFString
+        var device = AudioObjectID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        let status = withUnsafePointer(to: &name) {
+            AudioObjectGetPropertyData(
+                AudioObjectID(kAudioObjectSystemObject), &address, UInt32(MemoryLayout<CFString>.size), $0, &size, &device
+            )
+        }
+        guard status == noErr, device != kAudioObjectUnknown else { return nil }
+        self.init(id: device)
+    }
+}
+
 extension AudioObjectID {
     func read<Value: BitwiseCopyable>(
         _ selector: AudioObjectPropertySelector, scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal,
