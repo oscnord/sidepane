@@ -4,6 +4,13 @@ I had a 2019 5K iMac that I hardly used, standing next to my MacBook Pro, and I 
 
 The iMac's speakers, camera and microphone work from the MacBook too, and the brightness keys control its screen.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Images/menu-dark.png">
+    <img src="Images/menu-light.png" width="676" alt="Sidepane's menu on the MacBook while the iMac is connected, and the same menu with its settings unfolded">
+  </picture>
+</p>
+
 ## How it works
 
 The M3 Pro's HEVC encoder only reached about 50 fps at this size, so Sidepane doesn't send video. The MacBook's GPU packs the parts of the screen that changed into BC7, a texture format that the iMac's GPU can draw as it is. That is a lot more data than video would be, but the cable can carry it.
